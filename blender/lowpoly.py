@@ -6,7 +6,7 @@ def dec(o,r):
     bpy.ops.object.modifier_apply(modifier='d')
 tri=lambda o:sum(len(p.vertices)-2 for p in o.data.polygons)
 N=[a for a in sys.argv[1:]]
-for n,r in(q for q in(('hero',.42),('ghoul',.42),('knight',.36),('wraith',.42),('boss',.42),('diver',.42),('stoker',.42),('founder',.40),('cog',.42),('garg',.6),('warden',.40)) if not N or q[0] in N):
+for n,r in(q for q in(('hero',.42),('ghoul',.42),('knight',.36),('wraith',.42),('boss',.42),('diver',.42),('stoker',.42),('founder',.40),('cog',.42),('garg',.6),('warden',.40),('ringer',.42)) if not N or q[0] in N):
     bpy.ops.wm.open_mainfile(filepath=n+'.blend')
     for o in list(bpy.data.objects):
         if o.type=='MESH': a=tri(o); dec(o,r); print('##',n,a,'->',tri(o))
