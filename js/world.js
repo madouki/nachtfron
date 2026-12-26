@@ -91,7 +91,15 @@ export function buildWorld(scene) {
   for (let i = 0; i < 4; i++) { const q = i * Math.PI / 4 + .3, x = Math.cos(q), z = Math.sin(q); beam([x * 1.5, -10.8, -256 + z * 1.5], [-x * 1.5, -10.8, -256 - z * 1.5], [-x * 2.5, -19.9, -256 - z * 2.5], [x * 2.5, -19.9, -256 + z * 2.5], [.62, .86, 1.5]); }
   for (const [x, z, k] of [[-1.5, -273, 1], [2.5, -281.5, -1], [-2.5, -290, 1], [1.5, -298, -1]]) for (const o of [-.7, 0, .7]) beam([x - .5, -12.2, z + o], [x + .7, -12.2, z + o], [x + k * 3.6 + 1.3, -19.7, z + o * 1.5 + 1], [x + k * 3.6 - 1.3, -19.7, z + o * 1.5 + 1], [.36, .74, 1.15]);
   for (const k of [1, -1]) for (let i = 0; i < 3; i++) for (const o of [-1.1, 0, 1.1]) { const z = -326 - 8.5 * i + o; beam([k * 17, -16.9, z], [k * 17, -20.6, z], [k * 7.5, -22.9, z - .8], [k * 7.5, -19.8, z - .8], [1.5, .56, .13]); }
-  const vg = new T.BufferGeometry(); vg.setAttribute('position', new T.Float32BufferAttribute(vp, 3)); vg.setAttribute('uv', new T.Float32BufferAttribute(vu, 2)); vg.setAttribute('color', new T.Float32BufferAttribute(vc, 3)); const vm = new T.Mesh(vg, sh.material); vm.renderOrder = 4; scene.add(vm); W.shaft2 = vm;
+  const beams = () => { const vg = new T.BufferGeometry(); vg.setAttribute('position', new T.Float32BufferAttribute(vp.splice(0), 3)); vg.setAttribute('uv', new T.Float32BufferAttribute(vu.splice(0), 2)); vg.setAttribute('color', new T.Float32BufferAttribute(vc.splice(0), 3)); const vm = new T.Mesh(vg, sh.material); vm.renderOrder = 4; scene.add(vm); return vm; };
+  W.shaft2 = beams();
+  // Rotunde: Mondlicht aus der Kuppel und schraege Bahnen rundum
+  for (let i = 0; i < 4; i++) { const q = i * Math.PI / 4 + .2, x = Math.cos(q), z = Math.sin(q); beam([x * 1.6, 24, -173 + z * 1.6], [-x * 1.6, 24, -173 - z * 1.6], [-x * 3.6, 5.1, -173 - z * 3.6], [x * 3.6, 5.1, -173 + z * 3.6], [.44, .56, 1.05]); }
+  for (let i = 0; i < 8; i++) { const q = (i + .5) * Math.PI / 4; if (Math.cos(q) < -.9) continue; const x = Math.sin(q), z = Math.cos(q), c = i % 2 ? [.62, .30, .85] : [.34, .50, 1.0]; for (const o of [-.8, 0, .8]) { const X = z * o, Z = -x * o; beam([x * 20 + X, 17.5, -173 + z * 20 + Z], [x * 20 + X, 13.5, -173 + z * 20 + Z], [x * 9 + X * 1.5, 5.2, -173 + z * 9 + Z * 1.5], [x * 11 + X * 1.5, 8.6, -173 + z * 11 + Z * 1.5], c); } }
+  W.shaft3 = beams();
+  // Glutschein aus dem offenen Schacht (haengt am Loch, siehe game.js)
+  for (let i = 0; i < 6; i++) { const q = i * Math.PI / 6, x = Math.cos(q), z = Math.sin(q); beam([x * 2.1, -.5, z * 2.1], [-x * 2.1, -.5, -z * 2.1], [-x * 3.3, 6.2, -z * 3.3], [x * 3.3, 6.2, z * 3.3], [.62, .22, .05]); }
+  W.holeLight = beams();
   // Farbiges Fensterlicht auf dem Kirchenboden
   const dp = [], du = []; LV.shaft.forEach(([, , z, s]) => { const a = [s * 10.4, 5.045, z + 1.3], b = [s * 10.4, 5.045, z - 1.3], c = [s * 4.4, 5.045, z - 2.3], d = [s * 4.4, 5.045, z + .3]; const q = s > 0 ? [a, b, c, a, c, d] : [b, a, d, b, d, c], u = s > 0 ? [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]] : [[1, 0], [0, 0], [0, 1], [1, 0], [0, 1], [1, 1]]; q.forEach(p => dp.push(...p)); u.forEach(p => du.push(...p)); }); const dg = new T.BufferGeometry(); dg.setAttribute('position', new T.Float32BufferAttribute(dp, 3)); dg.setAttribute('uv', new T.Float32BufferAttribute(du, 2));
   W.pool = new T.Mesh(dg, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { m: { value: gt }, t: uTime }, vertexShader: `varying vec2 u;varying float d;void main(){u=uv;vec4 q=modelViewMatrix*vec4(position,1.);d=-q.z;gl_Position=projectionMatrix*q;}`, fragmentShader: `uniform sampler2D m;uniform float t;varying vec2 u;varying float d;void main(){vec3 c=texture2D(m,u,1.6).rgb;float a=smoothstep(0.,.10,u.x)*smoothstep(1.,.90,u.x)*smoothstep(0.,.08,u.y)*smoothstep(1.,.62,u.y+abs(u.x-.5)*.5);gl_FragColor=vec4(c*a*(.50+.05*sin(t*.7))*exp(-d*.018),1.);}` })); W.pool.renderOrder = 3; scene.add(W.pool);
@@ -155,7 +163,7 @@ export function cull(W, cam, low) {
     if (low && v && o.userData.z1 !== undefined) { const far = k === 'wall' || k === 'roof' || k === 'floor' ? 95 : k === 'stone' ? 62 : 30; if (z - o.userData.z1 > far || o.userData.z0 - z > far * .7) v = false; }
     o.visible = v;
   }
-  W.shaft2.visible = deep && z > -358; W.shaft.visible = W.pool.visible = z < -90 && !inBoss && !deep; W.petals.visible = z < -34 && z > -99; W.mist.forEach(m => { if (inNave || inBoss || deep) m.visible = false; });
+  W.shaft3.visible = inBoss && !deep; W.shaft2.visible = deep && z > -358; W.shaft.visible = W.pool.visible = z < -90 && !inBoss && !deep; W.petals.visible = z < -34 && z > -99; W.mist.forEach(m => { if (inNave || inBoss || deep) m.visible = false; });
   const f = W.flames, lo = z - (inNave || inBoss || deep ? 60 : low ? 48 : 85), hi = z + (inNave || inBoss || deep ? 45 : low ? 40 : 70); let a = 0, b = f.z.length; while (a < b && f.z[a] > hi) a++; while (b > a && f.z[b - 1] < lo) b--;
   if (a !== f.a || b !== f.b) { f.a = a; f.b = b; const at = f.geo.attributes.of; at.array.set(f.all.subarray(a * 4, b * 4)); at.needsUpdate = true; f.geo.instanceCount = b - a; }
 }
