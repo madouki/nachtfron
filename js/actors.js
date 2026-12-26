@@ -1,30 +1,47 @@
 import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LV, lightAt, floorAt, collide } from './world.js';
 const v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3(), v4 = new T.Vector3(), q1 = new T.Quaternion(), q2 = new T.Quaternion(), q3 = new T.Quaternion();
 const S = new T.Vector3(), E = new T.Vector3(), H = new T.Vector3(), G = new T.Vector3();
 const LOOK = { cloth: [.026, .042, .052], cloth2: [.33, .29, .225], leather: [.07, .038, .022], skin: [.30, .265, .235], bone: [.55, .49, .38], rag: [.075, .062, .052], red: [.15, .010, .016], black: [.012, .012, .017], wood: [.075, .04, .02], hair: [.55, .55, .56], steel: [.40, .42, .46], dark: [.12, .12, .14], gold: [.60, .37, .13] };
+// Schwache Hardware: alle Stoffe einer Figur zu einem Netz mit Eckpunktfarben verschmelzen
+function fuse(kind) {
+  const g = LV.gltf[kind]; if (g.fused) return; g.fused = true; const L = []; g.scene.traverse(n => { if (n.isSkinnedMesh && !['glow', 'blue'].includes(n.material.name)) L.push(n); }); if (L.length < 2) return;
+  const G = L.map(n => { const q = new T.BufferGeometry(), a = n.geometry.attributes, c = a.position.count, k = n.material.name, m = ['steel', 'dark', 'gold'].includes(k) ? 1 : 0, l = LOOK[k] ?? [.3, .3, .3], col = new Float32Array(c * 4); for (let i = 0; i < c; i++) col.set([...l, m], i * 4); for (const t of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) q.setAttribute(t, a[t]); q.setAttribute('look', new T.BufferAttribute(col, 4)); q.setIndex(n.geometry.index); return q; });
+  const M = mergeGeometries(G); L[0].geometry = M; L[0].material = L[0].material.clone(); L[0].material.name = 'fused'; L.slice(1).forEach(n => n.parent.remove(n));
+}
+const LIN = (k, kind) => kind === 'hero' && k === 'cloth' ? 'if(!gl_FrontFacing)diffuseColor.rgb*=vec3(9.,.28,.5);' : '';
 export class Actor {
   constructor(kind, scene, o = {}) {
-    this.kind = kind; const g = LV.gltf[kind]; this.root = clone(g.scene); this.pos = new T.Vector3(); this.yaw = 0; this.r = o.r ?? .38; this.scale = o.scale ?? 1; this.root.scale.setScalar(this.scale); scene.add(this.root); this.bones = {}; this.vy = 0; this.speed = 0; this.flash = { value: 0 }; this.U = { pd: { value: new T.Vector3(0, 1, 0) }, pc: { value: new T.Color() }, pa: { value: new T.Color(.045, .058, .085) }, fl: this.flash, dz: { value: 0 } }; this.glow = [];
+    this.kind = kind; if (LV.low) fuse(kind); const g = LV.gltf[kind]; this.root = clone(g.scene); this.pos = new T.Vector3(); this.yaw = 0; this.r = o.r ?? .38; this.scale = o.scale ?? 1; this.root.scale.setScalar(this.scale); scene.add(this.root); this.bones = {}; this.vy = 0; this.speed = 0; this.flash = { value: 0 }; this.U = { pd: { value: new T.Vector3(0, 1, 0) }, pc: { value: new T.Color() }, pa: { value: new T.Color(.045, .058, .085) }, fl: this.flash, dz: { value: 0 } }; this.glow = [];
     const M = {}; this.root.traverse(n => {
       if (n.isBone) this.bones[n.name] = n; if (n.isMesh) {
-        n.frustumCulled = false; n.castShadow = true; n.receiveShadow = true; const k = n.material.name; n.material = M[k] ??= this.mat(k, n.material);
+        n.frustumCulled = false; n.castShadow = !LV.low; n.receiveShadow = !LV.low; const k = n.material.name; n.material = M[k] ??= this.mat(k, n.material);
       }
     }); this.mix = new T.AnimationMixer(this.root); this.clips = {}; for (const a of g.animations) { const c = this.mix.clipAction(a); this.clips[a.name] = c; }
     this.cape = [0, 1, 2, 3].map(() => ({ x: .12, z: 0, vx: 0, vz: 0 })); this.cur = null; this.ik = 0; this.ikT = o.ik ?? 0; this.grip = o.grip ?? .36; this.twist = 0; this.lyaw = 0;
   }
   mat(k, src) {
     const X = LV.tex; if (k === 'glow' || k === 'blue') { const c = k === 'glow' ? [3.4, 1.05, .16] : [.35, 1.15, 3.4]; const m = new T.MeshBasicMaterial({ color: new T.Color(...c) }); this.glow.push(m); return m; }
+    if (k === 'fused') return this.lowMat();
     const me = ['steel', 'dark', 'gold'].includes(k), cl = ['cloth', 'cloth2', 'rag', 'red', 'black'].includes(k), m = new T.MeshStandardMaterial({ color: new T.Color(...(LOOK[k] ?? [.3, .3, .3])), metalness: me ? .88 : 0, roughness: me ? (k === 'gold' ? .36 : .42) : cl ? .92 : .7, map: X.grunge, normalMap: cl ? X.fab_n : X.grunge_n, side: cl ? T.DoubleSide : T.FrontSide, normalScale: new T.Vector2(cl ? .7 : .45, cl ? .7 : .45) });
+    m.customProgramCacheKey = () => 'fig' + LIN(k, this.kind);
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.U); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 pd,pc,pa;uniform float fl,dz;float hh(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}')
-        .replace('#include <map_fragment>', '#include <map_fragment>\nif(dz>0.){float nz=texture2D(map,vMapUv*.7).r*.75+hh(floor(vMapUv*90.))*.25;if(nz<dz)discard;}')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+${LIN(k, this.kind)}if(dz>0.){float nz=texture2D(map,vMapUv*.7).r*.75+hh(floor(vMapUv*90.))*.25;if(nz<dz)discard;}`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         vec3 Lp=normalize((viewMatrix*vec4(pd,0.)).xyz),Vv=normalize(vViewPosition);float nl=clamp((dot(normal,Lp)+.3)/1.3,0.,1.);float sp=pow(max(dot(normalize(Lp+Vv),normal),0.),mix(14.,46.,metalnessFactor));float rim=pow(clamp(1.-dot(normal,Vv),0.,1.),3.);
         totalEmissiveRadiance+=diffuseColor.rgb*(1.-metalnessFactor*.72)*(pc*nl+pa*(1.4+normal.y))+pc*sp*mix(.05,1.2,metalnessFactor)*mix(vec3(1.),diffuseColor.rgb*2.2,metalnessFactor)+vec3(.10,.15,.25)*rim*.42*(.35+diffuseColor.rgb*2.)+vec3(1.,.55,.3)*fl;
         if(dz>0.)totalEmissiveRadiance+=vec3(2.4,.7,.12)*smoothstep(.10,.0,texture2D(map,vMapUv*.7).r*.75+hh(floor(vMapUv*90.))*.25-dz);`);
     }; return m;
+  }
+  lowMat() {
+    const m = new T.MeshLambertMaterial({ map: LV.tex.grunge, side: T.DoubleSide }); m.customProgramCacheKey = () => 'low' + (this.kind === 'hero'); m.onBeforeCompile = s => { Object.assign(s.uniforms, this.U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 look;varying vec4 vLk;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLk=look;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vLk;uniform vec3 pd,pc,pa;uniform float fl,dz;').replace('#include <map_fragment>', '#include <map_fragment>\nif(dz>0.&&diffuseColor.r<dz)discard;diffuseColor.rgb*=vLk.rgb;' + (this.kind === 'hero' ? 'if(!gl_FrontFacing&&vLk.r<.03&&vLk.b>.03)diffuseColor.rgb=vec3(.21,.010,.022)*(diffuseColor.r*8.+.6);' : '')).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      vec3 Lp=normalize((viewMatrix*vec4(pd,0.)).xyz),Vv=normalize(vViewPosition);float nl=clamp((dot(normal,Lp)+.3)/1.3,0.,1.);float sp=pow(max(dot(normalize(Lp+Vv),normal),0.),mix(14.,40.,vLk.a));float rim=pow(clamp(1.-dot(normal,Vv),0.,1.),3.);
+      totalEmissiveRadiance+=diffuseColor.rgb*(1.-vLk.a*.55)*(pc*nl+pa*(1.4+normal.y))+pc*sp*mix(vec3(.05),diffuseColor.rgb*2.4,vLk.a)+vec3(.10,.15,.25)*rim*.42*(.35+diffuseColor.rgb*2.)+vec3(1.,.55,.3)*fl;if(dz>0.)totalEmissiveRadiance+=vec3(2.4,.7,.12)*step(.0,dz)*.35;`); }; return m;
   }
   play(n, { fade = .12, rate = 1, loop = false, at = 0, force = false } = {}) {
     const a = this.clips[n]; if (!a) return; if (this.cur === a && !force) { a.timeScale = rate; return; }
