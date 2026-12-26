@@ -38,7 +38,7 @@ export const sfx = (n, v = 1) => {
     thunder: () => { noise(t, 3.4, 240, 45, .4, .75 * v, 'lowpass', .9); noise(t + .18, 1.1, 700, 80, .5, .4 * v, 'lowpass', .9); tone(t, 48, 2.6, .35 * v, 'sine', 26); }, bats: () => { for (let i = 0; i < 16; i++) noise(t + i * .07 + r(0, .05), .06, r(1800, 3200), 900, 2, .1 * v); for (let i = 0; i < 6; i++) tone(t + r(0, 1), r(5200, 7200), .05, .018 * v, 'sine', 4800); }, fire: () => noise(t, .7, 300, 1300, .8, .4 * v), boom: () => { noise(t, .8, 900, 90, .5, .8 * v, 'lowpass', .5); tone(t, 95, .6, .6 * v, 'sine', 34); },
     bell: () => bell(196, 4.5, 1), shrine: () => bell(147, 7, 1), small: () => bell(587, 2.2, .5), pickup: () => { bell(440, 2.4, .5); setTimeout(() => sfx('small', .8), 130); }, brk: () => { bell(98, 3, 1.2); noise(t, .3, 3000, 400, .7, .7 * v); },
     heal: () => [392, 494, 587, 784].forEach((f, i) => tone(t + i * .09, f, 1, .07 * v, 'sine', 0, out, .9, .05)), gate: () => { for (let i = 0; i < 14; i++) { noise(t + i * .17, .1, 1400, 500, 2, .3 * v); tone(t + i * .17, r(180, 230), .1, .12 * v, 'square'); } },
-    death: () => { [73.4, 87.3, 110].forEach(f => tone(t, f, 5, .22 * v, 'triangle', f * .94, out, .9, .3)); bell(98, 6, .9); }, win: () => [147, 220, 294, 370, 440].forEach((f, i) => tone(t + i * .16, f, 5, .12 * v, 'triangle', 0, out, 1, .2)), roar: () => { [55, 58.3, 73.4, 82.4, 110, 116.5].forEach(f => tone(t, f, 2.4, .13 * v, 'sawtooth', f * 1.05, out, .8, .25)); }
+    death: () => { [73.4, 87.3, 110].forEach(f => tone(t, f, 5, .22 * v, 'triangle', f * .94, out, .9, .3)); bell(98, 6, .9); }, win: () => [147, 220, 294, 370, 440].forEach((f, i) => tone(t + i * .16, f, 5, .12 * v, 'triangle', 0, out, 1, .2)), splash: () => { noise(t, .7, 900, 220, .6, .6 * v, 'lowpass', .5); noise(t + .05, .5, 2600, 700, .8, .25 * v); }, roar: () => { [55, 58.3, 73.4, 82.4, 110, 116.5].forEach(f => tone(t, f, 2.4, .13 * v, 'sawtooth', f * 1.05, out, .8, .25)); }
   })[n]?.();
 };
 // ---- Musik: eigene, generierte Orgelfiguren
@@ -53,6 +53,10 @@ function sched() {
       const d = mode === 'boss2' ? .118 : .142, fig = [[5, 3, 4, 2, 3, 1, 2, 4, 3, 5, 4, 3], [0, 2, 3, 4, 3, 2, 5, 4, 3, 2, 1, 2], [3, 5, 4, 3, 5, 2, 4, 3, 2, 4, 1, 3]][(bar * 5 + (bar >> 2)) % 3];
       pipe(next, ro + 24 + ch[fig[i]], d * .9, .032); if (i % 6 === 0) { pipe(next, ro - (i ? 0 : 12) + 12, d * 5, .07); ch.slice(0, 3).forEach(q => pipe(next, ro + 12 + q, d * 2.4, .026)); }
       if (i % 3 === 0) { tone(next, i % 6 ? 70 : 92, .22, .4, 'sine', 36, music, .1); } if (mode === 'boss2' && i % 3 === 1) noise(next, .05, 6000, 4000, 1, .05); next += d;
+    } else if (mode === 'forge' || mode === 'forge2') { // Hammerwerk: 7/8-Puls, tiefe Blaeser, Amboss
+      const R7 = [31, 31, 34, 29, 36, 34, 32, 30], q = stp % 14, b7 = Math.floor(stp / 14), rt = R7[b7 % 8], d = mode === 'forge2' ? .128 : .150; if ([0, 4, 8, 11].includes(q)) { tone(next, 64, .3, .55, 'sine', 32, music, .15); noise(next, .09, 300, 90, .7, .25, 'lowpass'); }
+      if ([2, 6, 10, 13].includes(q)) { [1, 2.76, 5.4].forEach((m, k) => tone(next, 523 * m * (q === 13 ? 1.12 : 1), .5 / (k + 1), .045 / (k + 1), 'triangle', 0, music, .7)); } if (q === 0 || q === 8) [0, 7, 12].forEach((m, k) => tone(next, hz(rt + 12 + m), d * 6, .075 - k * .015, 'sawtooth', 0, music, .35, .05));
+      const mel = [0, 3, 7, 6, 3, 0, -2, 0, 3, 7, 10, 7, 6, 3]; if (b7 % 4 > 1 || mode === 'forge2') pipe(next, rt + 36 + mel[(q * (1 + b7 % 2)) % 14], d * .8, .022); next += d;
     } else { // Ambient
       if (i === 0) { ch.slice(0, 3).forEach((q, k) => tone(next, hz(ro + 12 + q), 7.5, .035, 'triangle', 0, music, .9, 2.4)); tone(next, hz(ro), 7.5, .06, 'sine', 0, music, .5, 2); }
       if ((i === 5 || i === 8) && Math.random() < .55) tone(next, hz(ro + 36 + ch[Math.floor(r(0, 5))]), 3.4, .022, 'sine', 0, music, 1, .02); next += .56;

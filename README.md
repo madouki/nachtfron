@@ -2,7 +2,7 @@
 
 Ein eigenständiges Gothic-Soulslike für den Browser. **Spielen: https://madouki.github.io/nachtfron/**
 
-Führe die letzte Läuterin mit ihrer Glockengleve vom Friedhof über Brücke und Burghof in die Kathedrale, bis zum Kantor in der Orgelrotunde.
+Führe die letzte Läuterin mit ihrer Glockengleve vom Friedhof über Brücke und Burghof in die Kathedrale, bis zum Kantor in der Orgelrotunde. Darunter wartet das zweite Gebiet: das ertrunkene Beinhaus, die Gießerei der stummen Glocken und die Gussmutter.
 
 | Taste | Aktion |
 | --- | --- |
@@ -11,6 +11,8 @@ Führe die letzte Läuterin mit ihrer Glockengleve vom Friedhof über Brücke un
 | Rechtsklick | schwerer Schlag, halten lädt auf |
 | Leertaste | ausweichen, halten sprintet |
 | Q / F / R / E | Ziel erfassen / Glockenschlag / heilen / benutzen |
+
+Wer im letzten Moment ausweicht, löst den **Nachhall** aus: kurze Zeitlupe, und der nächste Treffer ist stärker.
 
 Gamepad und Touch werden unterstützt.
 

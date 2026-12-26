@@ -52,14 +52,20 @@ export function skyMesh() {
 export const LV = {};
 export async function loadAll(onp, low) {
   LV.low = low;
-  const B = 'assets/', L = new T.LoadingManager(), gl = new GLTFLoader(L), tl = new T.TextureLoader(L), files = ['castle', 'hero', 'ghoul', 'knight', 'wraith', 'boss'], tot = Object.fromEntries(['castle', 'hero', 'ghoul', 'knight', 'wraith', 'boss'].map(f => [f, window.__sizes[f + (low ? '_lo' : '')]])), got = {};
+  const B = 'assets/', L = new T.LoadingManager(), gl = new GLTFLoader(L), tl = new T.TextureLoader(L), files = ['castle', 'hero', 'ghoul', 'knight', 'wraith', 'boss', 'under', 'diver', 'stoker', 'founder'], tot = Object.fromEntries(files.map(f => [f, window.__sizes[f + (low ? '_lo' : '')]])), got = {};
   const upd = () => onp(Math.min(.99, Object.values(got).reduce((a, b) => a + b, 0) / Object.values(tot).reduce((a, b) => a + b, 0)));
   const bin = async f => { const r = await fetch(B + f + (low ? '_lo' : '') + '.glb'); if (!r.ok) throw Error(f + ' ' + r.status); const rd = r.body.getReader(), P = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; P.push(value); n += value.length; got[f] = n; upd(); } const u = new Uint8Array(n); let o = 0; for (const p of P) { u.set(p, o); o += p.length; } return new Promise((y, z) => gl.parse(u.buffer, '', y, z)); };
   const tex = (n, srgb) => new Promise((y, z) => tl.load(B + n + '.jpg', t => { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = T.SRGBColorSpace; y(t); }, undefined, () => z(Error(n))));
   const names = ['wall', 'floor', 'stone', 'rock', 'dirt', 'roof', 'wood'], X = {};
-  const [lvl, ...M] = await Promise.all([fetch(B + 'level.json').then(r => r.json()), ...files.map(bin), ...names.flatMap(n => [tex(n + '_c', 1).then(t => X[n + 'c'] = t), tex(n + '_n').then(t => X[n + 'n'] = t), tex(n + '_r').then(t => X[n + 'r'] = t)]), ...['fab_n', 'grunge', 'grunge_n'].map(n => tex(n).then(t => X[n] = t))]);
-  Object.assign(LV, lvl); LV.tex = X; LV.gltf = Object.fromEntries(files.map((f, i) => [f, M[i]])); return LV;
+  const [lvl, und, ...M] = await Promise.all([fetch(B + 'level.json').then(r => r.json()), fetch(B + 'under.json').then(r => r.json()), ...files.map(bin), ...names.flatMap(n => [tex(n + '_c', 1).then(t => X[n + 'c'] = t), tex(n + '_n').then(t => X[n + 'n'] = t), tex(n + '_r').then(t => X[n + 'r'] = t)]), ...['fab_n', 'grunge', 'grunge_n'].map(n => tex(n).then(t => X[n] = t))]);
+  Object.assign(LV, lvl); for (const k of ['col', 'cyl', 'flo', 'flame', 'lights']) LV[k] = LV[k].concat(und[k]); LV.bells = und.bells; LV.tex = X; LV.gltf = Object.fromEntries(files.map((f, i) => [f, M[i]])); return LV;
 }
+// Fluessiges Metall und dunkles Wasser: je ein kleiner eigener Shader
+const NOI = `float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}`, WV = `varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`;
+export const uHeat = { value: 1 };
+const LAVA = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: { t: uTime, k: uHeat }, vertexShader: WV, fragmentShader: `varying vec3 w;uniform float t,k;${NOI}void main(){vec2 p=w.xz*.55+vec2(w.y*.7,w.y*-.5);p.y-=w.y*0.+t*.05;float a=n(p*1.3+vec2(t*.10,-t*.07)),b=n(p*3.1-vec2(t*.13,t*.05)+a*1.6);float c=smoothstep(.34,.72,a*.55+b*.55);vec3 col=mix(vec3(.16,.012,.004),mix(vec3(1.5,.26,.02),vec3(3.2,1.55,.36),smoothstep(.55,.95,c)),c);float d=length(w-cameraPosition);gl_FragColor=vec4(mix(col*k,vec3(.10,.03,.012),1.-exp(-d*.010)),1.);}` });
+const WATER = new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: uTime }, vertexShader: WV, fragmentShader: `varying vec3 w;uniform float t;${NOI}void main(){vec2 p=w.xz;vec2 g=vec2(n(p*1.7+vec2(t*.35,t*.2))-n(p*1.7+vec2(t*.35+.15,t*.2)),n(p*1.7+vec2(-t*.25,t*.3))-n(p*1.7+vec2(-t*.25,t*.3+.15)))*1.1;vec3 v=normalize(cameraPosition-w),N=normalize(vec3(g.x,1.,g.y));float f=pow(clamp(1.-dot(v,N),0.,1.),3.);vec3 r=reflect(-v,N);
+  float sx=abs(fract((w.z+270.)/7.5+r.z*.32+.5)-.5);float warm=smoothstep(.20,.0,sx)*smoothstep(.15,.8,abs(r.x))*(.6+.4*n(p*5.+t));vec3 c=mix(vec3(.006,.022,.026),vec3(.05,.115,.135),f)+vec3(1.15,.46,.14)*warm*f*1.5+vec3(.30,.55,.62)*pow(clamp(r.y,0.,1.),30.)*.12;float d=length(w-cameraPosition);gl_FragColor=vec4(c,mix(.60,.93,f)*(1.-.25*smoothstep(20.,50.,d)));}` });
 export function buildWorld(scene) {
   const X = LV.tex, W = { props: {} };
   const bake = m => { m.onBeforeCompile = s => { s.uniforms.uT = uTime; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uv1;attribute vec2 uv2;varying vec3 vBk;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBk=vec3(uv1,uv2.x)*4.;vBk*=vBk;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBk;uniform float uT;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\nfloat fk=1.+.05*sin(uT*7.+vViewPosition.x)+.04*sin(uT*13.3);float nb=.72+.28*clamp(dot(normal,normalize((viewMatrix*vec4(.2,1.,.25,0.)).xyz))*.8+.6,0.,1.35);totalEmissiveRadiance+=diffuseColor.rgb*vBk*nb*fk*1.15;`); }; return m; };
@@ -67,11 +73,11 @@ export function buildWorld(scene) {
   const std = (n, o = {}) => bake(Mat({ map: X[n + 'c'], normalMap: X[n + 'n'], roughnessMap: X[n + 'r'], metalness: 0, normalScale: new T.Vector2(1.1, 1.1), ...o }));
   const pl = (c, me, ro, o = {}) => bake(Mat({ color: new T.Color(...c), metalness: me, roughness: ro, normalMap: X.grunge_n, ...o }));
   const gt = glassTex(false), rt = glassTex(true), glow = (t, k) => new T.MeshBasicMaterial({ map: t, color: new T.Color(k, k, k), side: T.DoubleSide });
-  const M = { wall: std('wall', { side: T.DoubleSide }), floor: std('floor'), stone: std('stone'), rock: std('rock', { flatShading: false }), dirt: std('dirt'), roof: std('roof', { side: T.DoubleSide }), wood: std('wood'), carpet: pl([.17, .014, .022], 0, 1, { normalMap: X.fab_n, map: X.grunge }), iron: pl([.045, .046, .052], .75, .55), gold: pl([.55, .35, .13], .9, .38, { emissive: new T.Color(.035, .02, .006) }), tin: pl([.50, .51, .54], .9, .33, { emissive: new T.Color(.02, .021, .026) }), wax: pl([.72, .62, .46], 0, .6, { emissive: new T.Color(.10, .045, .012) }), bark: pl([.055, .045, .04], 0, 1), black: new T.MeshBasicMaterial({ color: 0x010101 }), banner: bake(Mat({ map: bannerTex(), normalMap: X.fab_n, side: T.DoubleSide, roughness: 1 })), glass: glow(gt, 1.35), rose: glow(rt, 2.6), lit: new T.MeshBasicMaterial({ color: new T.Color(2.6, 1.15, .32) }), vine: pl([.05, .034, .028], 0, .95), leaf: pl([.045, .085, .038], 0, .75, { side: T.DoubleSide }), rose_: pl([.42, .012, .03], 0, .55, { emissive: new T.Color(.05, .001, .004) }), ember: new T.MeshBasicMaterial({ color: new T.Color(3.2, .9, .15) }) };
-  W.mat = M; const plain = {}, g = LV.gltf.castle.scene; const grp = new T.Group(); W.group = grp;
+  const M = { wall: std('wall', { side: T.DoubleSide }), floor: std('floor'), stone: std('stone'), rock: std('rock', { flatShading: false }), dirt: std('dirt'), roof: std('roof', { side: T.DoubleSide }), wood: std('wood'), carpet: pl([.17, .014, .022], 0, 1, { normalMap: X.fab_n, map: X.grunge }), iron: pl([.045, .046, .052], .75, .55), gold: pl([.55, .35, .13], .9, .38, { emissive: new T.Color(.035, .02, .006) }), tin: pl([.50, .51, .54], .9, .33, { emissive: new T.Color(.02, .021, .026) }), wax: pl([.72, .62, .46], 0, .6, { emissive: new T.Color(.10, .045, .012) }), bark: pl([.055, .045, .04], 0, 1), black: new T.MeshBasicMaterial({ color: 0x010101 }), banner: bake(Mat({ map: bannerTex(), normalMap: X.fab_n, side: T.DoubleSide, roughness: 1 })), glass: glow(gt, 1.35), rose: glow(rt, 2.6), lit: new T.MeshBasicMaterial({ color: new T.Color(2.6, 1.15, .32) }), vine: pl([.05, .034, .028], 0, .95), leaf: pl([.045, .085, .038], 0, .75, { side: T.DoubleSide }), rose_: pl([.42, .012, .03], 0, .55, { emissive: new T.Color(.05, .001, .004) }), lava: LAVA, water: WATER, ember: new T.MeshBasicMaterial({ color: new T.Color(3.2, .9, .15) }) };
+  W.mat = M; const plain = {}, g = LV.gltf.castle.scene; for (const o of [...LV.gltf.under.scene.children]) g.add(o); const grp = new T.Group(); W.group = grp;
   [...g.children].forEach(o => {
     const nm = o.name; if (nm.startsWith('prop_')) { o.traverse(q => { if (q.isMesh) { const k = q.material.name; q.material = plain[k] ??= (() => { const b = M[k]; if (b.isMeshBasicMaterial) return b; const c = b.clone(); c.onBeforeCompile = () => { }; c.emissive = new T.Color(.012, .012, .015).add(b.emissive); return c; })(); q.castShadow = q.receiveShadow = true; } }); W.props[nm.slice(5)] = o; return; }
-    const k = nm.slice(nm.indexOf('_') + 1); o.userData = { zone: nm.split('_')[0], k }; o.material = M[k] ?? M.stone; o.castShadow = !['glass', 'rose', 'lit', 'black', 'carpet', 'dirt', 'wax', 'leaf', 'rose_', 'vine', 'gold'].includes(k); o.receiveShadow = true; o.matrixAutoUpdate = false; o.updateMatrix(); grp.add(o);
+    const k = nm.slice(nm.indexOf('_') + 1); o.userData = { zone: nm.split('_')[0], k }; o.material = M[k] ?? M.stone; o.castShadow = !['glass', 'rose', 'lit', 'black', 'carpet', 'dirt', 'wax', 'leaf', 'rose_', 'vine', 'gold', 'lava', 'water'].includes(k) && !/^(crypt|forge|pit)_/.test(nm); o.receiveShadow = true; o.matrixAutoUpdate = false; o.updateMatrix(); grp.add(o);
   }); if (LV.low) split(grp); scene.add(grp);
   // Flammen
   LV.flame.sort((a, b) => b[2] - a[2]); const n = LV.flame.length, geo = new T.InstancedBufferGeometry(); const pg = new T.PlaneGeometry(1, 1); geo.index = pg.index; geo.setAttribute('position', pg.attributes.position); geo.setAttribute('uv', pg.attributes.uv); geo.setAttribute('of', new T.InstancedBufferAttribute(new Float32Array(LV.flame.flat()), 4)); geo.instanceCount = n;
@@ -115,6 +121,8 @@ export function collide(p, r, h = 1.7) {
   for (const b of LV.col) bx(b); for (const d of dyn) if (d.on) bx(d.b);
   for (const c of LV.cyl) { if (c[4] < y0 || c[3] > y1) continue; const dx = p.x - c[0], dz = p.z - c[1], d = Math.hypot(dx, dz), m = c[2] + r; if (d < m && d > 1e-5) { p.x = c[0] + dx / d * m; p.z = c[1] + dz / d * m; } }
   if (p.z < -152 && p.y > 3) { const dx = p.x, dz = p.z + 173, d = Math.hypot(dx, dz), m = 19.9 - r; if (d > m && !(Math.abs(p.x) < 3 && p.z > -156)) { p.x = dx / d * m; p.z = -173 + dz / d * m; } }
+  if (p.z < -362) { const dx = p.x, dz = p.z + 380, d = Math.hypot(dx, dz), m = 15.7 - r; if (d > m && !(Math.abs(p.x) < 2.9 && p.z > -366.5)) { p.x = dx / d * m; p.z = -380 + dz / d * m; } }
+  if (p.z < -354.8 && p.z > -365.5) p.x = Math.max(-3.05 + r, Math.min(3.05 - r, p.x));
   if (p.z < -149.8 && p.z > -156 && p.y > 3) p.x = Math.max(-3.3 + r, Math.min(3.3 - r, p.x)) * (p.z > -153.4 ? 1 : 0) + (p.z > -153.4 ? 0 : p.x);
 }
 export function castSeg(a, b, pad = .22) { // Kamera: erster Treffer 0..1
@@ -131,17 +139,18 @@ export function lightAt(p, dir, col) { // Kerzenlicht fuer Figuren
 // ---------- Sichtbare Bereiche: was hinter Mauern liegt, wird gar nicht erst gezeichnet
 const INNER = { nave: ['carpet', 'wood', 'wax', 'iron', 'glass', 'floor', 'banner', 'stone'], boss: ['floor', 'gold', 'tin', 'wax', 'wood', 'glass', 'black', 'stone'] };
 export function cull(W, cam, low) {
-  const z = cam.position.z, y = cam.position.y, inBoss = z < -152.5 && y > 3, inNave = z < -97 && !inBoss && y > 3, back = -Math.sin(cam.rotation.y);
+  const z = cam.position.z, y = cam.position.y, UN = { crypt: 1, forge: 1, pit: 1 }, deep = z < -230, inBoss = z < -152.5 && y > 3, inNave = z < -97 && !inBoss && y > 3, back = -Math.sin(cam.rotation.y);
+  if (W.sky) W.sky.visible = !deep;
   for (const o of W.group.children) {
-    const { zone, k } = o.userData; let v = true;
+    const { zone, k } = o.userData; let v = true; if (deep || UN[zone]) { o.visible = deep && !!UN[zone] && (zone === 'crypt' ? z > -326 : zone === 'forge' ? z < -262 && z > -372 : z < -330); continue; }
     if (inBoss) v = zone === 'boss' || (zone === 'nave' && !low); else if (inNave) v = zone === 'nave' || (zone === 'boss' && z < -128 && k !== 'roof') || (z > -112 && (zone === 'stair' || zone === 'yard'));
     else { if (INNER[zone]?.includes(k)) v = zone === 'nave' && z < -76 && !(low && k !== 'floor' && k !== 'stone'); if (zone === 'grave') v = z > -46; if (zone === 'bridge') v = z > -52; if (zone === 'yard' && ['wood', 'wax', 'floor'].includes(k)) v = z < -12; if (zone === 'stair' && k === 'floor') v = z < -60; }
     if (low && (k === 'leaf' || k === 'rose_' || k === 'vine')) v = v && Math.abs(z - (o.geometry.boundingSphere?.center.z ?? z)) < 30;
     if (low && v && o.userData.z1 !== undefined) { const far = k === 'wall' || k === 'roof' || k === 'floor' ? 95 : k === 'stone' ? 62 : 30; if (z - o.userData.z1 > far || o.userData.z0 - z > far * .7) v = false; }
     o.visible = v;
   }
-  W.shaft.visible = W.pool.visible = z < -90 && !inBoss; W.petals.visible = z < -34 && z > -99; W.mist.forEach(m => { if (inNave || inBoss) m.visible = false; });
-  const f = W.flames, lo = z - (inNave || inBoss ? 60 : low ? 48 : 85), hi = z + (inNave || inBoss ? 45 : low ? 40 : 70); let a = 0, b = f.z.length; while (a < b && f.z[a] > hi) a++; while (b > a && f.z[b - 1] < lo) b--;
+  W.shaft.visible = W.pool.visible = z < -90 && !inBoss && !deep; W.petals.visible = z < -34 && z > -99; W.mist.forEach(m => { if (inNave || inBoss || deep) m.visible = false; });
+  const f = W.flames, lo = z - (inNave || inBoss || deep ? 60 : low ? 48 : 85), hi = z + (inNave || inBoss || deep ? 45 : low ? 40 : 70); let a = 0, b = f.z.length; while (a < b && f.z[a] > hi) a++; while (b > a && f.z[b - 1] < lo) b--;
   if (a !== f.a || b !== f.b) { f.a = a; f.b = b; const at = f.geo.attributes.of; at.array.set(f.all.subarray(a * 4, b * 4)); at.needsUpdate = true; f.geo.instanceCount = b - a; }
 }
 // Einfachere Materialien fuer schwache Hardware
