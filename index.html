@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Nachtfron: Die letzte Läuterin</title>
+<meta name="description" content="Ein düsteres 3D-Soulslike im Browser: Friedhof, Kathedrale und ein Boss, der Orgel spielt.">
+<meta property="og:title" content="Nachtfron: Die letzte Läuterin"><meta property="og:description" content="Ein düsteres 3D-Soulslike im Browser: Friedhof, Kathedrale und ein Boss, der Orgel spielt."><meta property="og:image" content="https://madouki.github.io/nachtfron/vorschau.jpg"><meta property="og:url" content="https://madouki.github.io/nachtfron/"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<style>
+@font-face{font-family:'Grenze Gotisch';font-weight:400;font-style:normal;font-display:swap;src:url(fonts/grenze-gotisch-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Spectral';font-weight:400;font-style:normal;font-display:swap;src:url(fonts/spectral-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Spectral';font-weight:600;font-style:normal;font-display:swap;src:url(fonts/spectral-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Spectral';font-weight:400;font-style:italic;font-display:swap;src:url(fonts/spectral-latin-400-italic.woff2) format('woff2')}
+:root{color-scheme:dark;--ink:#e9e2d2;--dim:#a89f8e;--gold:#d8a552;--bg:#07090e}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:17px/1.5 Spectral,Georgia,serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+h1,h2{font-family:"Grenze Gotisch",Georgia,serif;font-weight:400;line-height:1;margin:0}
+button{font:inherit;color:var(--ink);background:none;border:0;cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.pn{position:fixed;inset:0;display:none;overflow:auto;z-index:5}.pn.on{display:grid}
+#title{align-content:end;padding:6vmin 7vmin;background:linear-gradient(75deg,#05070cf2 0,#05070ca8 34%,#05070c00 62%),linear-gradient(0deg,#05070ccc,#05070c00 40%)}
+#title h1{font-size:clamp(64px,13vmin,150px);color:#f3ead6;text-shadow:0 0 50px #000a}#title .s{font-size:clamp(19px,2.8vmin,28px);font-style:italic;color:var(--gold);margin:.2em 0 1.2em}
+.menu{display:grid;justify-items:start;gap:2px;margin-bottom:20px}.menu button{font-size:24px;min-height:46px;padding:4px 0;color:var(--ink)}.menu button:hover{color:var(--gold)}
+#ld{max-width:360px}#ld i{display:block;height:3px;background:#ffffff22;margin-top:10px}#lp{display:block;height:100%;background:var(--gold);transform:scaleX(0);transform-origin:0 0}
+.keys{display:flex;flex-wrap:wrap;gap:4px 22px;max-width:660px;font-size:15px;color:var(--dim)}.keys b{color:var(--ink);font-weight:600}.touch .keys{display:none}
+</style></head><body>
+<canvas id="c" aria-label="Spielansicht"></canvas>
+<main id="title" class="pn on"><div><h1>Nachtfron</h1><p class="s">Die letzte Läuterin</p>
+<div id="ld">Das Schloss erwacht …<i><span id="lp"></span></i></div>
+<div id="go" style="display:none"><div class="menu"><button id="cont">Weiterspielen</button><button id="new">Neues Spiel</button></div>
+<div class="keys"><span><b>WASD</b> laufen</span><span><b>Linksklick</b> Schlag</span><span><b>Rechtsklick</b> schwerer Schlag, halten lädt auf</span><span><b>Leertaste</b> ausweichen, halten sprintet</span><span><b>Q</b> Ziel erfassen</span><span><b>F</b> Glockenschlag</span><span><b>R</b> heilen</span><span><b>E</b> benutzen</span><span><b>Esc</b> Pause</span><span>Gamepad wird unterstützt</span></div></div></div></main>
+<style>
+#hud{display:none;position:fixed;inset:0;pointer-events:none;z-index:2}#hud.on{display:block}
+.bar{position:relative;height:9px;background:#0009;box-shadow:0 0 0 1px #c9b48a55;margin-bottom:6px;overflow:hidden}.bar i{position:absolute;inset:0;transform-origin:0 0}
+#vit{position:absolute;left:28px;top:24px}#hpw{height:13px}#hpl{background:#d9b25c}#hp{background:linear-gradient(#a3262b,#6d1217)}#sta{background:linear-gradient(#7d9a5a,#4d6a35)}#fp{background:linear-gradient(#d8a552,#8f6224)}
+#fw{position:absolute;left:28px;bottom:24px;display:flex;gap:12px;align-items:center;font-size:22px}#fw svg{width:34px;height:46px}
+#aw{position:absolute;right:28px;bottom:24px;font-size:22px;display:flex;gap:9px;align-items:baseline}#aw small{font-size:14px;color:var(--dim)}
+#area{position:absolute;left:0;right:0;top:27%;text-align:center;font:400 clamp(38px,7vmin,68px)/1 "Grenze Gotisch",serif;color:#efe4cc;text-shadow:0 2px 24px #000;opacity:0}#area.on{animation:ar 4.6s ease both}@keyframes ar{0%{opacity:0}18%,68%{opacity:1}100%{opacity:0}}
+#pr{position:absolute;left:50%;bottom:19%;transform:translateX(-50%);background:#05070ccc;padding:9px 20px;opacity:0;white-space:nowrap}#pr.on{opacity:1}#pr b{color:var(--gold);margin-right:9px}.touch #pr b{display:none}
+#toast{position:absolute;left:50%;bottom:27%;transform:translateX(-50%);width:min(560px,88vw);text-align:center;background:linear-gradient(90deg,#05070c00,#05070ce0 18%,#05070ce0 82%,#05070c00);padding:14px 46px;opacity:0;transition:opacity .35s}#toast.on{opacity:1}#toast b{display:block;font-size:21px;color:#f0d9a8;font-weight:600}
+#bb{position:absolute;left:50%;bottom:9.5%;width:min(720px,80vw);transform:translateX(-50%);opacity:0;transition:opacity .8s}#bb.on{opacity:1}#bb .bar{height:12px}#bh{background:linear-gradient(#a3262b,#6d1217)}#bl{background:#d9b25c}#bb .p{height:4px}#bp{background:#cfd8e6}#bb div:first-child{display:flex;justify-content:space-between;font-size:20px;text-shadow:0 1px 6px #000}
+#lk{position:absolute;left:0;top:0;display:none}#lk::before{content:"";position:absolute;left:-5px;top:-5px;width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 12px 3px #ffd9a0}#lb{position:absolute;left:-42px;top:-74px;width:84px;height:5px;background:#000a}#lbh{display:block;height:100%;background:#a3262b;transform-origin:0 0}
+#dead,#vict{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font:400 clamp(58px,13vmin,130px)/1 "Grenze Gotisch",serif;opacity:0;transition:opacity 1.1s;background:linear-gradient(#0000 25%,#000b 42%,#000b 58%,#0000 75%)}#dead{color:#a7262c}#vict{color:#efc878}#dead.on,#vict.on{opacity:1}
+#fps{display:none;position:absolute;right:28px;top:22px;font-size:14px;color:var(--dim)}.touch #fps{top:66px}
+#stick{position:absolute;width:110px;height:110px;border-radius:50%;border:2px solid #fff3;opacity:0}#stick i{position:absolute;left:33px;top:33px;width:44px;height:44px;border-radius:50%;background:#fff4}
+#tb{display:none}.touch #tb{display:block}#tb button{position:absolute;width:62px;height:62px;border-radius:50%;background:#0a0e16a8;box-shadow:inset 0 0 0 1.5px #d8a55288;font-size:13px;pointer-events:auto;touch-action:none;padding:0}.touch #fw{bottom:auto;top:78px}.touch #aw{bottom:auto;top:24px;right:86px}
+.touch #toast{bottom:auto;top:17%;width:min(440px,52vw);padding:8px 20px;font-size:15px}.touch #area{top:44%}
+@media(max-width:600px){#vit{left:16px}#fw{left:16px}}
+</style>
+<div id="hud"><div id="vit"><div class="bar" id="hpw"><i id="hpl"></i><i id="hp"></i></div><div class="bar" style="width:26vmin"><i id="sta"></i></div><div class="bar" style="width:18vmin;height:6px"><i id="fp"></i></div></div>
+<div id="fw"><svg viewBox="0 0 34 46" aria-label="Glutphiolen"><path d="M13 3h8v9c7 3 10 9 10 16 0 9-6 15-14 15S3 37 3 28c0-7 3-13 10-16z" fill="#0b0d13" stroke="#d8a552" stroke-width="1.6"/><path d="M6 27c5-3 8 2 12 0s6-2 10 0c0 8-4 13-11 13S6 35 6 27z" fill="#e8772a"/></svg><span id="fl"></span></div>
+<div id="aw"><small>Asche</small><span id="ash"></span></div><div id="area"></div><div id="lk"><span id="lb"><i id="lbh"></i></span></div>
+<div id="pr"><b>E</b><span id="prt"></span></div><div id="toast" role="status"></div>
+<div id="bb"><div><span>Der Kantor von Nachtfron</span><span id="bd"></span></div><div class="bar"><i id="bl"></i><i id="bh"></i></div><div class="bar p"><i id="bp"></i></div></div>
+<div id="fps"></div><div id="stick"><i></i></div><div id="tb"><button data-a="light" style="right:26px;bottom:104px;width:76px;height:76px">Schlag</button><button data-a="heavy" style="right:112px;bottom:136px">Schwer</button><button data-a="roll" style="right:104px;bottom:58px">Rolle</button><button data-a="heal" style="right:30px;bottom:28px">Heilen</button><button data-a="bell" style="right:34px;bottom:194px">Glocke</button><button data-a="lock" style="right:180px;bottom:92px">Ziel</button><button data-a="use" style="right:180px;bottom:20px">Nutzen</button><button data-a="pause" style="right:16px;top:14px;width:48px;height:48px">Pause</button></div>
+<div id="dead">Verstummt</div><div id="vict">Der letzte Ton verklingt</div></div>
+<style>
+.pn.box{place-items:center;background:#05070cb0;padding:20px}.box>div{width:min(560px,100%);background:#0b0e15f2;padding:34px 38px;box-shadow:0 0 0 1px #d8a55244}.box h2{font-size:46px;color:#f0e4c8;margin-bottom:6px}.box p{margin:4px 0 16px;color:var(--dim)}
+.box label{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;min-height:48px}.box input{accent-color:var(--gold);width:100%}.box select{font:inherit;color:var(--ink);background:#171c27;border:1px solid #d8a55255;padding:8px}
+#rl{display:grid;gap:6px;margin-bottom:20px}#rl button{display:grid;grid-template-columns:130px minmax(0,1fr) auto;gap:12px;text-align:left;background:#171c27;padding:12px 16px;min-height:50px}#rl i{font-style:normal;color:var(--gold)}#rl span{color:var(--dim)}#rl button:disabled{opacity:.45;cursor:default}#rl button:not(:disabled):hover,#rt button:hover{background:#252c3b}
+#rt{display:grid;gap:6px;margin-bottom:18px}#rt button{background:#171c27;padding:10px 16px;min-height:46px;text-align:left}#ra{color:var(--gold)!important}
+.box .big{background:var(--gold);color:#1a1206;padding:11px 24px;min-height:48px;font-weight:600;margin-right:10px}.box .big:hover{background:#ecc079}
+@media(max-width:600px){.box>div{padding:22px 18px}#rl button{grid-template-columns:100px minmax(0,1fr)}}@media(prefers-reduced-motion:reduce){#toast,#bb{transition:none}}
+</style>
+<section id="rest" class="pn box"><div><h2 id="rn"></h2><p id="ra"></p><div id="rl"></div><p>Zu einem anderen Schrein reisen</p><div id="rt"></div><button class="big" id="le">Aufstehen</button></div></section>
+<section id="pause" class="pn box"><div><h2>Pause</h2><p>Der Fortschritt wird in diesem Browser gespeichert.</p><label for="oq">Grafik<select id="oq"><option value="-1">Automatisch</option><option value="0">Niedrig (schnell)</option><option value="1">Mittel</option><option value="2">Hoch</option></select></label><label for="os">Mausgefühl<input id="os" type="range" min=".3" max="2.5" step=".1"></label><label for="ov">Lautstärke<input id="ov" type="range" min="0" max="1" step=".05"></label><label for="of">Bildrate zeigen<input id="of" type="checkbox" style="width:22px;height:22px"></label><p></p><button class="big" id="res">Weiter</button><button id="quit">Zum Titelbild</button></div></section>
+<section id="end" class="pn box"><div><h2>Nachtfron schweigt</h2><p>Die Orgel ist still, und zum ersten Mal seit hundert Jahren hört man vom Tal herauf wieder Glocken.</p><p id="ende"></p><button class="big" id="again">Im Schloss bleiben</button></div></section>
+<script>window.__sizes=/*S*/{"castle": 22066000, "hero": 997108, "ghoul": 565672, "knight": 780724, "wraith": 564372, "boss": 956848}/*E*/;</script>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+<script type="module" src="js/game.js"></script>
+</body></html>

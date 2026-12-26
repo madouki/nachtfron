@@ -1,0 +1,316 @@
+import bpy, math, sys, numpy as np
+from mathutils import Quaternion, Euler, Vector
+from geo import *
+OUT='/home/claude/game/site/assets/'
+MATS=dict(cloth=((.035,.055,.065),0,.95),cloth2=((.40,.36,.29),0,.95),steel=((.42,.44,.47),1,.38),dark=((.10,.10,.115),1,.5),
+ leather=((.075,.045,.03),0,.7),skin=((.42,.38,.33),0,.75),bone=((.62,.57,.46),0,.6),gold=((.62,.40,.16),1,.36),
+ rag=((.10,.085,.07),0,1),red=((.16,.012,.018),0,.85),black=((.012,.012,.016),0,.9),glow=((1,.42,.10),0,.5),blue=((.25,.6,1),0,.5),wood=((.09,.05,.028),0,.75),hair=((.6,.6,.6),0,.6))
+def rig(leg=1.,arm=1.,sh=.2,cape=True):
+    h=.98*leg; J={'root':(None,(0,0,0)),'hips':('root',(0,h,0)),'spine':('hips',(0,h+.13,0)),'chest':('spine',(0,h+.33,0)),'neck':('chest',(0,h+.54,.0)),'head':('neck',(0,h+.62,.015))}
+    for s,n in((1,'L'),(-1,'R')):
+        y=h+.48
+        J['arm'+n]=('chest',(s*sh,y,0)); J['fore'+n]=('arm'+n,(s*sh,y-.28*arm,0)); J['hand'+n]=('fore'+n,(s*sh,y-.54*arm,0))
+        J['thigh'+n]=('hips',(s*.1,h-.03,0)); J['shin'+n]=('thigh'+n,(s*.1,h*.52,0)); J['foot'+n]=('shin'+n,(s*.1,.09,0))
+    J['weapon']=('handR',(-sh,h+.48-.62*arm,0))
+    if cape:
+        p='chest'
+        for i in range(4): J['cape%d'%i]=(p,(0,h+.47-i*.3*leg,-.13-.02*i)); p='cape%d'%i
+    return J,h
+def bl(ys):  # Gewichte entlang der Hoehe: [(y,bone),...] absteigend
+    def f(p):
+        y=p[1]
+        if y>=ys[0][0]: return {ys[0][1]:1.}
+        for (a,b),(c,d) in zip(ys,ys[1:]):
+            if y>=c:
+                t=(a-y)/(a-c); t=t*t*(3-2*t)
+                return {b:1-t,d:t} if b!=d else {b:1.}
+        return {ys[-1][1]:1.}
+    return f
+def torsoW(h): return bl([(h+.40,'chest'),(h+.24,'spine'),(h+.05,'hips')])
+def skirtW(h):
+    def f(p):
+        k=min(1,max(0,(h+.04-p[1])/(h*.3)))*.93; l=min(1,max(0,.5+p[0]*4.5))
+        return {'hips':1-k,'thighL':k*l,'thighR':k*(1-l)}
+    return f
+def capeW(J):
+    return bl([(J['chest'][1][1]+.2,'chest')]+[(J['cape%d'%i][1][1]-.12,'cape%d'%i) for i in range(4)])
+def hand(g,J,s,mat,r=1.):
+    n='hand'+s; x,y,z=J[n][1]
+    ball(g,(x,y-.05*r,.0),(.032*r,.06*r,.045*r),mat,n,10,6)
+    for i in range(4): tube(g,[(x+(.0),y-.07*r-.002*i,-.033*r+.022*r*i),(x-(.03 if x>0 else -.03)*r,y-.10*r,-.033*r+.022*r*i),(x-(.05 if x>0 else -.05)*r,y-.075*r,-.033*r+.022*r*i)],.0115*r,mat,n,6)
+def limbs(g,J,h,arm,sleeve,boot,glove,fat=1.,plates=None):
+    for s in 'LR':
+        x,y,_=J['arm'+s][1]; ye=J['fore'+s][1][1]; yh=J['hand'+s][1][1]
+        loft(g,[(y+.05,x*.93,0,.045*fat,.055*fat),(y,x,0,.062*fat,.066*fat),(y-.14*arm,x,0,.055*fat,.058*fat),(ye,x,0,.047*fat,.05*fat)],sleeve,'arm'+s,n=14)
+        ball(g,(x,ye,0),.05*fat,sleeve,'fore'+s,12,6)
+        loft(g,[(ye,x,0,.047*fat,.05*fat),(ye-.08*arm,x,0,.05*fat,.052*fat),(yh+.02,x,0,.034*fat,.037*fat)],sleeve,'fore'+s,n=14)
+        hand(g,J,s,glove,fat*1.05)
+        if plates:
+            loft(g,[(ye-.03,x,0,.056*fat,.062*fat),(ye-.1*arm,x,0,.060*fat,.062*fat),(yh+.05,x,0,.044*fat,.046*fat),(yh+.02,x,0,.055*fat,.055*fat)],plates,'fore'+s,n=14)
+            ball(g,(x,ye,-.012),(.062*fat,.055,.062*fat),plates,'fore'+s,12,6)
+        X=J['thigh'+s][1][0]; yk=J['shin'+s][1][1]
+        loft(g,[(h+.02,X,0,.085*fat,.095*fat),(h-.15,X,0,.082*fat,.09*fat),(yk,X,0,.056*fat,.062*fat)],boot[0],'thigh'+s,n=14)
+        ball(g,(X,yk,0),.06*fat,boot[0],'shin'+s,12,6)
+        loft(g,[(yk,X,0,.057*fat,.062*fat),(yk-.12,X,-.008,.06*fat,.068*fat),(.16,X,0,.04*fat,.045*fat),(.07,X,0,.045*fat,.052*fat)],boot[1],'shin'+s,n=14)
+        loft(g,[(-.085,X,.045,.03*fat,.045),(-.03,X,.055,.043*fat,.06),(.07,X,.04,.046*fat,.04),(.15,X,.026,.04*fat,.026),(.20,X,.02,.012,.012)],boot[1],'foot'+s,axis='z',n=12)
+        if plates:
+            loft(g,[(yk+.05,X,.012,.05*fat,.07*fat),(yk,X,.014,.07*fat,.08*fat),(yk-.12,X,.008,.068*fat,.075*fat),(.14,X,.008,.05*fat,.055*fat)],plates,'shin'+s,n=12,arc=(-115,115))
+            ball(g,(X,yk+.01,.03),(.055*fat,.06,.055*fat),plates,'shin'+s,12,6)
+def pauld(g,J,s,mat,layers=3,r=.11,trim=None):
+    x,y,_=J['arm'+s][1]; sg=1 if x>0 else -1
+    for i in range(layers):
+        q=r*(1.+.04*i); yy=y+.045-.055*i
+        R=[(yy+q*.75*math.cos(a),x+sg*(.02+.012*i),0,q*math.sin(a)+1e-4,q*1.08*math.sin(a)+1e-4) for a in np.linspace(0.02 if i==0 else .7,1.62,7)]
+        loft(g,R,mat,'arm'+s if i else 'arm'+s,n=18,sub=1,cap=False)
+        if trim: tube(g,[(R[-1][1]+R[-1][3]*math.sin(t),R[-1][0],R[-1][4]*math.cos(t)) for t in np.linspace(0,2*math.pi,19)],.007,trim,'arm'+s,5,False)
+def face(g,h,mat,w='head',sc=1.):
+    y=h+.74; loft(g,[(y+.115*sc,0,-.005,.02,.025),(y+.10*sc,0,-.005,.062,.075),(y+.03*sc,0,0,.078,.098),(y-.03*sc,0,.006,.072,.094),(y-.085*sc,0,.022,.05,.07),(y-.12*sc,0,.032,.022,.038)],mat,w,n=18)
+    loft(g,[(h+.68,0,-.005,.047,.05),(h+.58,0,-.01,.05,.052),(h+.50,0,-.01,.07,.065)],mat,'neck',n=12)
+def eyes(g,h,mat,z=.09,dx=.03,r=.011,y=.742):
+    for s in(1,-1): ball(g,(s*dx,h+y,z),(r*1.5,r*.8,r),mat,'head',8,5)
+def glaive(g,J):
+    x,y,z=J['weapon'][1]; w='weapon'; o=np.array((x,y,z))
+    tube(g,[o+(0,0,t) for t in(-.85,-.4,0,.5,1.0)],.0155,'wood',w,8)
+    for t in(-.86,-.32,.34,.72): tube(g,[o+(0,0,t-.025),o+(0,0,t+.025)],.023,'gold',w,10)
+    tube(g,[o+(0,0,-.98),o+(0,0,-.86)],[.002,.022],'steel',w,8)
+    # Glocke am Klingenhals
+    R=[(.84,.012),(.87,.045),(.93,.058),(1.0,.066),(1.04,.088),(1.05,.09)]
+    loft(g,[(y+0,x,z,.001,.001),(y,x,z,.002,.002)],'gold',w,n=4,sub=1)
+    P=[o+(0,0,t) for t,_ in R]; tube(g,P,[r for _,r in R],'gold',w,18)
+    plate(g,[(1.0,.03),(1.12,.075),(1.32,.10),(1.52,.075),(1.70,-.02),(1.60,-.035),(1.42,-.02),(1.28,-.045),(1.18,-.13),(1.13,-.05),(1.0,-.03)],.014,'steel',w,o)
+    tube(g,[o+(.0151,.02,1.12),o+(.0151,.045,1.3),o+(.0151,.03,1.5)],.004,'glow',w,5);tube(g,[o+(-.0151,.02,1.12),o+(-.0151,.045,1.3),o+(-.0151,.03,1.5)],.004,'glow',w,5)
+def hero():
+    J,h=rig(); g=Geo(); T=torsoW(h)
+    loft(g,[(h-.08,0,0,.16,.12),(h+.06,0,0,.135,.1),(h+.22,0,0,.145,.105),(h+.38,0,.005,.178,.122),(h+.48,0,0,.165,.105),(h+.55,0,-.005,.075,.075)],'cloth',T,n=26)
+    loft(g,[(h+.13,0,.008,.137,.108),(h+.25,0,.01,.152,.118),(h+.38,0,.014,.184,.132),(h+.47,0,.006,.165,.118)],'steel',T,n=22,arc=(-100,100))
+    tube(g,[(0,h+.14,.118),(0,h+.26,.13),(0,h+.38,.148),(0,h+.47,.126)],.008,'gold',T,6)
+    # Mantel mit Schlitz, Unterrock
+    loft(g,[(h+.09,0,0,.143,.112),(h-.05,0,-.005,.19,.155),(h-.3,0,-.01,.235,.205),(h-.56,0,-.02,.285,.26),(h-.74,0,-.03,.325,.30)],'cloth',skirtW(h),n=60,sub=4,arc=(24,336),fold=(11,.07,1.2),hem=.05)
+    loft(g,[(h+.04,0,.0,.148,.118),(h-.15,0,.0,.178,.15),(h-.42,0,0,.2,.18)],'leather',skirtW(h),n=40,arc=(-26,26),fold=(9,.03,1),hem=.03)
+    loft(g,[(h+.115,0,0,.146,.114),(h+.095,0,0,.155,.122),(h+.055,0,0,.155,.123),(h+.035,0,0,.147,.115)],'leather','hips',n=28,sub=1)
+    ball(g,(0,h+.075,.12),(.034,.034,.014),'gold','hips')
+    loft(g,[(h+.03,.09,.115,.035,.012),(h-.2,.1,.15,.045,.014),(h-.46,.11,.19,.05,.012)],'cloth2',skirtW(h),n=10,hem=.04)
+    limbs(g,J,h,1.,'cloth',('leather','leather'),'leather',1.,'steel')
+    pauld(g,J,'L','steel',4,.105,'gold'); pauld(g,J,'R','leather',2,.085)
+    face(g,h,'bone')
+    # Maske mit Augenschlitzen
+    loft(g,[(h+.80,0,.012,.066,.088),(h+.74,0,.014,.074,.096),(h+.68,0,.022,.058,.084),(h+.625,0,.03,.03,.058)],'bone','head',n=16,arc=(-75,75))
+    for s in(1,-1): ball(g,(s*.031,h+.745,.103),(.017,.006,.008),'glow','head',8,5)
+    tube(g,[(0,h+.80,.102),(0,h+.74,.113),(0,h+.64,.09)],.004,'gold','head',5)
+    # Kapuze
+    H=[(h+.55,0,-.02,.13,.115),(h+.62,0,-.02,.105,.115),(h+.72,0,-.015,.112,.135),(h+.81,0,-.02,.10,.128),(h+.88,0,-.035,.062,.09),(h+.905,0,-.055,.012,.02)]
+    loft(g,H,'cloth','head',n=30,sub=4,arc=(48,312),fold=(7,.025))
+    loft(g,[(a,b,c,d*.93,e*.93) for a,b,c,d,e in H],'black','head',n=24,sub=3,arc=(48,312),flip=True)
+    loft(g,[(h+.60,0,-.01,.10,.10),(h+.55,0,-.01,.165,.135),(h+.49,0,-.01,.225,.155),(h+.45,0,-.015,.235,.16)],'cloth2','chest',n=40,fold=(9,.05,1),cap=False,hem=.02)
+    for i in(-1,1): tube(g,[(i*.06,h+.64,.07),(i*.085,h+.5,.13),(i*.09,h+.36,.155),(i*.08,h+.27,.15)],[.017,.018,.014,.004],'hair',T,7)
+    # Umhang
+    ys=[h+.5-.12*i for i in range(11)]
+    loft(g,[(y,0,-.02-.012*i,.2+.022*i,.13+.022*i) for i,y in enumerate(ys)],'cloth',capeW(J),n=44,sub=2,arc=(105,255),fold=(13,.05,.8),hem=.09)
+    # Laterne an der Huefte
+    X=-.19; Y=h-.1
+    tube(g,[(X,h+.05,.02),(X-.01,Y+.09,.02)],.004,'gold','hips',5)
+    loft(g,[(Y+.09,X-.01,.02,.01,.01),(Y+.06,X-.01,.02,.036,.036),(Y+.05,X-.01,.02,.036,.036)],'gold','hips',n=6,sub=1); ball(g,(X-.01,Y+.01,.02),(.02,.03,.02),'glow','hips',8,6)
+    loft(g,[(Y-.02,X-.01,.02,.034,.034),(Y-.04,X-.01,.02,.034,.034)],'gold','hips',n=6,sub=1)
+    for a in range(6): t=a*1.047; tube(g,[(X-.01+.031*math.sin(t),Y+.05,.02+.031*math.cos(t)),(X-.01+.031*math.sin(t),Y-.02,.02+.031*math.cos(t))],.003,'gold','hips',4)
+    glaive(g,J); return J,g
+def ghoul():
+    J,h=rig(.93,1.12,.185); g=Geo(); T=torsoW(h)
+    loft(g,[(h-.08,0,0,.125,.09),(h+.06,0,0,.095,.07),(h+.2,0,0,.115,.085),(h+.36,0,.0,.155,.105),(h+.47,0,-.01,.14,.085),(h+.54,0,-.01,.06,.06)],'skin',T,n=22)
+    for i in range(5):  # Rippen
+        y=h+.18+i*.05
+        for s in(1,-1): tube(g,[(s*r*math.sin(a),y+.03*math.cos(a)*-1,rz*math.cos(a)) for a in np.linspace(.15,2.2,7) for r,rz in[(.112+.011*i,.09+.006*i)]],.008,'skin',T,5)
+    limbs(g,J,h,1.12,'skin',('skin','skin'),'skin',.74)
+    loft(g,[(h+.05,0,0,.118,.092),(h-.1,0,0,.15,.12),(h-.35,0,0,.185,.165),(h-.55,0,0,.21,.19)],'rag',skirtW(h),n=36,fold=(9,.09,1),hem=.2,cap=False,seed=3)
+    loft(g,[(h+.60,0,-.02,.085,.085),(h+.53,0,-.02,.16,.125),(h+.43,0,-.02,.205,.15),(h+.3,0,-.02,.215,.16)],'rag','chest',n=36,fold=(8,.07,1),hem=.14,cap=False,seed=5)
+    ys=[h+.48-.1*i for i in range(9)]
+    loft(g,[(y,0,-.03-.01*i,.16+.012*i,.11+.012*i) for i,y in enumerate(ys)],'rag',capeW(J),n=26,sub=2,arc=(115,245),fold=(9,.08,.8),hem=.25,seed=8)
+    face(g,h,'bone'); eyes(g,h,'glow',.102,.03,.006)
+    for s in(1,-1): ball(g,(s*.03,h+.742,.084),(.022,.021,.02),'black','head',8,5)
+    loft(g,[(h+.68,0,.075,.032,.018),(h+.66,0,.075,.034,.02)],'black','head',n=10,sub=1)
+    H=[(h+.56,0,-.02,.10,.09),(h+.66,0,-.02,.098,.108),(h+.78,0,-.02,.095,.115),(h+.87,0,-.04,.05,.07),(h+.9,0,-.07,.01,.015)]
+    loft(g,H,'rag','head',n=22,arc=(58,302),fold=(6,.04))
+    # Kerze auf dem Kopf, Wachs
+    loft(g,[(h+.97,0,-.03,.016,.016),(h+.88,0,-.03,.02,.02),(h+.85,0,-.03,.05,.055)],'bone','head',n=10); ball(g,(0,h+.995,-.03),(.009,.022,.009),'glow','head',8,6)
+    x,y,z=J['weapon'][1]; o=np.array((x,y,z)); tube(g,[o+(0,0,-.14),o+(0,0,.32)],.014,'wood','weapon',7)
+    plate(g,[(.28,.05),(.42,.10),(.62,.09),(.78,-.02),(.82,-.17),(.74,-.08),(.6,-.01),(.44,-.01),(.28,-.04)],.008,'dark','weapon',o); return J,g
+def knight():
+    J,h=rig(1.12,1.06,.27); g=Geo(); T=torsoW(h)
+    loft(g,[(h-.1,0,0,.19,.15),(h+.05,0,0,.17,.135),(h+.2,0,.01,.2,.16),(h+.36,0,.015,.25,.19),(h+.48,0,0,.225,.155),(h+.56,0,-.01,.1,.095)],'dark',T,n=28)
+    loft(g,[(h+.2,0,.015,.208,.17),(h+.36,0,.022,.258,.2),(h+.47,0,.01,.225,.17)],'steel',T,n=20,arc=(-70,70))
+    tube(g,[(0,h+.18,.19),(0,h+.34,.232),(0,h+.47,.18)],.014,'gold',T,6)
+    for i in range(3): loft(g,[(h+.1-.09*i,0,0,.185+.018*i,.148+.018*i),(h+.0-.09*i,0,0,.215+.022*i,.175+.022*i)],'dark',skirtW(h),n=30,sub=2,cap=False)
+    loft(g,[(h-.02,0,0,.2,.165),(h-.3,0,0,.25,.22),(h-.66,0,-.01,.29,.26)],'red',skirtW(h),n=48,arc=(20,340),fold=(10,.07,1),hem=.1,seed=2)
+    limbs(g,J,h,1.06,'dark',('dark','dark'),'dark',1.38,'steel')
+    pauld(g,J,'L','steel',4,.15,'gold'); pauld(g,J,'R','steel',4,.15,'gold')
+    face(g,h,'black')
+    loft(g,[(h+.58,0,0,.095,.1),(h+.64,0,.008,.098,.115),(h+.72,0,.012,.105,.13),(h+.82,0,0,.1,.118),(h+.89,0,-.01,.06,.07),(h+.91,0,-.01,.01,.01)],'steel','head',n=24,pw=.9)
+    ball(g,(0,h+.752,.115),(.07,.011,.035),'black','head',12,5); eyes(g,h,'glow',.138,.03,.009,.752)
+    tube(g,[(0,h+.92,-.08),(0,h+.90,.06),(0,h+.79,.138),(0,h+.6,.122)],.012,'gold','head',6)
+    for i in range(7): # Kerzenkrone
+        a=math.radians(-100+i*33.3+180-0); X=.10*math.sin(a);Z=.115*math.cos(a)-.01; t=.07+.03*math.sin(i*2.3)
+        tube(g,[(X,h+.82,Z),(X*1.08,h+.86+t,Z*1.08)],.012,'bone','head',7); ball(g,(X*1.08,h+.885+t,Z*1.08),(.008,.02,.008),'glow','head',7,5)
+    ys=[h+.52-.13*i for i in range(10)]
+    loft(g,[(y,0,-.04-.014*i,.24+.018*i,.16+.018*i) for i,y in enumerate(ys)],'red',capeW(J),n=40,sub=2,arc=(110,250),fold=(11,.06,.8),hem=.2,seed=4)
+    x,y,z=J['weapon'][1]; o=np.array((x,y,z)); tube(g,[o+(0,0,-.9),o+(0,0,1.15)],.021,'wood','weapon',8)
+    ball(g,o+(0,0,-.92),.045,'dark','weapon',10,6)
+    # Schwerer Axthammer
+    plate(g,[(.9,.05),(.84,.24),(.96,.34),(1.2,.36),(1.32,.22),(1.24,.05)],.03,'steel','weapon',o,.25)
+    plate(g,[(.98,-.03),(.95,-.2),(1.04,-.16),(1.12,-.2),(1.13,-.03)],.045,'dark','weapon',o,.2); tube(g,[o+(0,0,1.12),o+(0,0,1.46)],[.03,.002],'steel','weapon',6); return J,g
+def wraith():
+    J,h=rig(1.05,1.1,.18); g=Geo(); T=torsoW(h)
+    def W(p): 
+        return bl([(h+.36,'chest'),(h+.2,'spine'),(h-.0,'hips')])(p)
+    loft(g,[(h+.56,0,0,.07,.07),(h+.47,0,0,.17,.105),(h+.3,0,0,.15,.11),(h+.05,0,0,.13,.11),(h-.25,0,-.02,.2,.19),(h-.6,0,-.08,.29,.29),(h-.9,0,-.17,.26,.3)],'rag',W,n=54,sub=5,fold=(11,.1,1.3),hem=.32,cap=False,seed=6)
+    loft(g,[(h+.56,0,0,.1,.1),(h+.47,0,0,.2,.135),(h+.36,0,0,.225,.155)],'red','chest',n=36,fold=(8,.05,1),cap=False,hem=.03)
+    for s in 'LR':
+        x,y,_=J['arm'+s][1]; ye=J['fore'+s][1][1]; yh=J['hand'+s][1][1]
+        loft(g,[(y+.05,x*.9,0,.05,.055),(y-.1,x,0,.055,.06),(ye,x,0,.06,.065)],'rag','arm'+s,n=14); loft(g,[(ye+.03,x,0,.06,.064),(ye-.12,x,-.02,.075,.09),(yh+.02,x,-.06,.1,.15)],'rag','fore'+s,n=24,fold=(7,.09,1),cap=False,hem=.06)
+        tube(g,[(x,ye,0),(x,yh,0)],.018,'bone','fore'+s,7); hand(g,J,s,'bone',1.)
+    face(g,h,'bone'); eyes(g,h,'blue',.103,.03,.006); 
+    for s in(1,-1): ball(g,(s*.03,h+.742,.084),(.024,.028,.02),'black','head',8,5)
+    ball(g,(0,h+.655,.085),(.02,.036,.02),'black','head',10,6)
+    H=[(h+.52,0,-.02,.12,.11),(h+.62,0,-.02,.10,.115),(h+.74,0,-.02,.108,.13),(h+.84,0,-.03,.082,.105),(h+.89,0,-.05,.04,.06),(h+.905,0,-.06,.006,.01)]
+    loft(g,H,'rag','head',n=26,arc=(50,310),fold=(7,.03)); loft(g,[(a,b,c,d*.92,e*.92) for a,b,c,d,e in H],'black','head',n=20,arc=(50,310),flip=True)
+    tube(g,[(.17*math.sin(a),h+.80+.02*math.sin(5*a),-.03+.17*math.cos(a)) for a in np.linspace(0,2*math.pi,33)],.007,'gold','head',6,False)
+    
+    for i in range(5):
+        a=math.radians(-70+35*i); X=.17*math.sin(a+math.pi); Z=-.03+.17*math.cos(a+math.pi); tube(g,[(X,h+.79,Z),(X,h+.93+.04*(i%2),Z)],.012,'bone','head',7); ball(g,(X,h+.96+.04*(i%2),Z),(.008,.02,.008),'blue','head',7,5)
+    x,y,z=J['weapon'][1]; o=np.array((x,y,z)); tube(g,[o+(0,0,-.7),o+(0,0,.7)],.014,'dark','weapon',7)
+    tube(g,[o+(0,.13*math.sin(a),.84+.13*math.cos(a)) for a in np.linspace(0,2*math.pi,25)],.011,'gold','weapon',6,False); ball(g,o+(0,0,.84),(.045,.06,.045),'blue','weapon',12,8); return J,g
+def boss():
+    J,h=rig(1.12,1.18,.24); g=Geo(); T=torsoW(h)
+    loft(g,[(h-.1,0,0,.17,.13),(h+.06,0,0,.13,.105),(h+.2,0,0,.155,.125),(h+.36,0,0,.215,.15),(h+.48,0,-.01,.2,.125),(h+.56,0,0,.075,.075)],'black',T,n=28)
+    for i in range(6):
+        y=h+.13+i*.055
+        for s in(1,-1): tube(g,[(s*(.15+.012*i)*math.sin(a),y-.035*math.cos(a),(.128+.007*i)*math.cos(a)) for a in np.linspace(.12,2.0,8)],.0105,'bone',T,6)
+    tube(g,[(0,h+.12,.13),(0,h+.3,.158),(0,h+.46,.15)],.016,'bone',T,6)
+    ball(g,(0,h+.28,.09),(.05,.075,.05),'blue','chest',12,8)
+    limbs(g,J,h,1.18,'black',('black','black'),'bone',1.0,'gold')
+    loft(g,[(h+.09,0,0,.15,.125),(h-.08,0,0,.2,.17),(h-.38,0,-.02,.28,.26),(h-.7,0,-.05,.37,.37),(h-.98,0,-.09,.45,.48)],'red',skirtW(h),n=72,sub=4,arc=(16,344),fold=(13,.08,1.1),hem=.06,seed=1)
+    loft(g,[(h+.08,0,.01,.14,.12),(h-.2,0,.015,.17,.17),(h-.62,0,.03,.2,.23)],'bone',skirtW(h),n=20,arc=(-17,17),hem=.05)
+    loft(g,[(h+.10,0,0,.155,.13),(h+.04,0,0,.165,.14)],'gold','hips',n=30,sub=1)
+    # Stola und Schulterkragen
+    for s in(1,-1): loft(g,[(h+.52,s*.09,.08,.04,.05),(h+.3,s*.105,.15,.036,.014),(h-.0,s*.10,.16,.036,.014),(h-.55,s*.13,.265,.045,.014)],'gold',T,n=10)
+    loft(g,[(h+.62,0,-.01,.10,.10),(h+.53,0,-.01,.21,.16),(h+.44,0,-.01,.31,.2),(h+.36,0,-.02,.335,.215)],'red','chest',n=48,fold=(10,.05,1),cap=False,hem=.04)
+    face(g,h,'bone'); eyes(g,h,'blue',.106,.032,.0075)
+    for s in(1,-1): ball(g,(s*.032,h+.742,.084),(.026,.026,.022),'black','head',8,5)
+    for i in range(7): tube(g,[(-.03+.01*i,h+.668,.098-.0012*(i-3)**2),(-.03+.01*i,h+.645,.096-.0012*(i-3)**2)],.0045,'bone','head',5)
+    # Hoher Chorkragen + Haarkranz
+    loft(g,[(h+.50,0,-.02,.13,.12),(h+.66,0,-.05,.19,.17),(h+.84,0,-.09,.26,.22)],'red','chest',n=30,arc=(70,290),fold=(12,.04,1)); loft(g,[(h+.50,0,-.015,.125,.115),(h+.66,0,-.045,.185,.165),(h+.84,0,-.085,.255,.215)],'gold','chest',n=30,arc=(70,290),flip=True)
+    # Orgelpfeifen auf dem Ruecken
+    for i in range(11):
+        a=(i-5)/5; H=1.0-.55*abs(a)**1.3+.05*(i%2); X=.42*a; Z=-.27+.10*abs(a); r=.032-.008*abs(a); lean=.35*a
+        b=np.array((X*.55,h+.12+.12*abs(a),Z)); e=b+np.array((X*.45+lean*.25,H,-.10)); d=e-b
+        tube(g,[b,b+d*.10,b+d*.13,b+d],[.008,r,r,r],'gold' if i%2 else 'steel','chest',12)
+        tube(g,[b+d*.985,b+d*1.0],r*1.16,'gold','chest',12); m=b+d*.2; tube(g,[m+(0,-.02,-r*.95),m+(0,.03,-r*.95)],.012,'blue','chest',6)
+    for k in(.3,.62): tube(g,[(x,h+.30+k*.55-.12*abs(x)*2,-.31+.08*abs(x)-.06*k) for x in np.linspace(-.40,.40,9)],.016,'dark','chest',6)
+    ys=[h+.44-.14*i for i in range(10)]
+    loft(g,[(y,0,-.05-.02*i,.24+.035*i,.16+.03*i) for i,y in enumerate(ys)],'black',capeW(J),n=48,sub=2,arc=(112,248),fold=(13,.06,.8),hem=.16,seed=7)
+    # Dirigierstab-Sense
+    x,y,z=J['weapon'][1]; o=np.array((x,y,z)); tube(g,[o+(0,0,-.75),o+(0,0,1.25)],.017,'dark','weapon',8)
+    for t in(-.4,.35,.8): tube(g,[o+(0,0,t-.03),o+(0,0,t+.03)],.027,'gold','weapon',10)
+    ball(g,o+(0,0,-.79),.045,'gold','weapon',10,6)
+    plate(g,[(1.18,.06),(1.33,.05),(1.30,-.16),(1.18,-.40),(.95,-.66),(.70,-.82),(.90,-.58),(1.04,-.36),(1.13,-.14),(1.15,-.03)],.016,'steel','weapon',o,.4)
+    ball(g,o+(0,.0,1.24),(.05,.05,.07),'blue','weapon',10,6); return J,g
+# ---------------- Animation. Grad um x (vor/zurueck), y (drehen), z (seitlich)
+def P(base,**k): d=dict(base); d.update(k); return d
+G=dict(hips=(0,-12,0),spine=(4,-6,0),chest=(4,-10,0),head=(-4,24,0),armR=(-28,0,-14),foreR=(-62,0,0),handR=(48,18,0),armL=(-48,0,8),foreL=(-60,-25,0),thighL=(-16,0,4),shinL=(16,0,0),thighR=(12,0,-6),shinR=(14,0,0),footR=(-22,0,0),loc=(0,-.03,0))
+E=dict(spine=(14,0,0),chest=(12,0,0),head=(-22,0,0),armR=(-14,0,-12),foreR=(-42,0,0),handR=(20,0,0),armL=(-10,0,14),foreL=(-46,0,0),thighL=(-18,0,3),shinL=(28,0,0),footL=(-10,0,0),thighR=(-4,0,-3),shinR=(22,0,0),footR=(-18,0,0),loc=(0,-.05,0))
+def gait(B,st,kn,ar,bob,lean,dur,swingR=.3):
+    K=[]
+    for i in range(9):
+        p=i/8*2*math.pi; s,c=math.sin(p),math.cos(p); q=dict(B)
+        q['thighL']=(-st*s-4-kn*.12,0,2);q['shinL']=(8+kn*max(0,c)**1.2+(st*.25 if s<0 else 0)*-s,0,0);q['footL']=(st*.32*s-4,0,0)
+        q['thighR']=(st*s-4-kn*.12,0,-2);q['shinR']=(8+kn*max(0,-c)**1.2+(st*.25 if s>0 else 0)*s,0,0);q['footR']=(-st*.32*s-4,0,0)
+        q['hips']=(lean*.4,-7*s,2*c); b=B.get('spine',(0,0,0)); q['spine']=(b[0]+lean*.35,b[1]+4*s,-1.5*c); b=B.get('chest',(0,0,0)); q['chest']=(b[0]+lean*.3,b[1]+8*s,0)
+        b=B['armL']; q['armL']=(b[0]+ar*s,b[1],b[2]); b=B['armR']; q['armR']=(b[0]-ar*swingR*s,b[1],b[2]); q['loc']=(0,-.03+bob*math.cos(2*p),0); K.append((dur*i/8,q))
+    return K
+def hero_clips():
+    I=G; R=P(G,armR=(-10,0,-16),foreR=(-48,0,0),handR=(70,10,0),armL=(-20,0,10),foreL=(-70,0,0),hips=(0,0,0),chest=(4,0,0),spine=(4,0,0),head=(-6,0,0))
+    wu1=P(G,hips=(0,-38,0),spine=(4,-22,0),chest=(4,-34,0),head=(0,72,0),armR=(-50,-30,-34),foreR=(-54,0,0),handR=(74,-46,0),armL=(-66,-40,0),foreL=(-55,-20,0),thighL=(-30,0,4),shinL=(34,0,0),thighR=(16,0,-6),shinR=(16,0,0),loc=(0,-.09,-.04))
+    s1=P(G,hips=(8,34,0),spine=(9,18,0),chest=(8,34,0),head=(-10,-62,0),armR=(-82,34,-6),foreR=(-14,0,0),handR=(82,44,0),armL=(-62,20,12),foreL=(-58,0,0),thighL=(-44,0,2),shinL=(44,0,0),thighR=(30,0,-4),shinR=(18,0,0),footR=(-34,0,0),loc=(0,-.13,.10))
+    e1=P(s1,hips=(8,46,0),chest=(8,48,0),armR=(-74,58,-4),handR=(76,60,0),head=(-10,-78,0))
+    m1=P(s1,hips=(6,0,0),spine=(8,0,0),chest=(6,2,0),head=(-8,0,0),armR=(-80,4,-10),handR=(80,4,0))
+    m2=P(m1); s2=P(wu1,armR=(-76,-44,-26),foreR=(-18,0,0),handR=(84,-60,0),thighL=(-20,0,4),loc=(0,-.10,.16))
+    up=P(G,hips=(-6,-8,0),spine=(-10,-8,0),chest=(-14,-8,0),head=(14,12,0),armR=(-168,0,-10),foreR=(-38,0,0),handR=(34,0,0),armL=(-150,0,6),foreL=(-50,0,0),thighL=(-46,0,2),shinL=(60,0,0),loc=(0,.02,.04))
+    dn=P(G,hips=(20,4,0),spine=(18,6,0),chest=(20,8,0),head=(-34,-10,0),armR=(-62,4,-6),foreR=(-12,0,0),handR=(66,0,0),armL=(-66,0,10),foreL=(-30,0,0),thighL=(-62,0,2),shinL=(58,0,0),footL=(-14,0,0),thighR=(26,0,-4),shinR=(30,0,0),footR=(-36,0,0),loc=(0,-.24,.22))
+    th0=P(G,hips=(0,-44,0),spine=(2,-20,0),chest=(4,-24,0),head=(-2,74,0),armR=(24,0,-24),foreR=(-74,0,0),handR=(56,84,0),armL=(-58,-20,0),foreL=(-50,0,0),thighL=(-26,0,3),shinL=(36,0,0),loc=(0,-.13,-.08))
+    th1=P(G,hips=(12,24,0),spine=(12,14,0),chest=(12,22,0),head=(-20,-44,0),armR=(-76,-30,-4),foreR=(-6,0,0),handR=(76,-20,0),armL=(-40,0,24),foreL=(-60,0,0),thighL=(-62,0,2),shinL=(50,0,0),thighR=(38,0,-4),shinR=(14,0,0),footR=(-40,0,0),loc=(0,-.24,.34))
+    T=lambda a:P(R,spine=(44,0,0),chest=(34,0,0),head=(30,0,0),hips=(a,0,0),thighL=(-112,0,4),shinL=(118,0,0),thighR=(-104,0,-4),shinR=(122,0,0),armL=(-62,0,10),foreL=(-96,0,0),armR=(-52,0,-10),foreR=(-70,0,0),handR=(40,60,0),loc=(0,-.52,0))
+    kn=P(R,hips=(4,0,0),spine=(14,0,0),chest=(10,0,0),head=(22,0,0),thighL=(-88,0,4),shinL=(92,0,0),footL=(-4,0,0),thighR=(4,0,-4),shinR=(94,0,0),footR=(20,0,0),armR=(-52,0,-10),foreR=(-54,0,0),handR=(14,0,0),armL=(-52,0,-4),foreL=(-50,0,0),loc=(0,-.47,0))
+    drink=P(R,head=(-22,0,0),armL=(-92,0,-22),foreL=(-104,0,0),chest=(-6,0,0),thighL=(-14,0,4),shinL=(18,0,0))
+    ring0=P(up,armR=(-160,0,-6),handR=(-26,0,0)); ring1=P(kn,spine=(22,0,0),chest=(18,0,0),armR=(-66,0,-4),foreR=(-20,0,0),handR=(116,0,0),armL=(-66,0,4),foreL=(-24,0,0),head=(-10,0,0))
+    hit=P(G,hips=(-6,14,0),spine=(-14,10,0),chest=(-16,14,0),head=(18,0,0),armL=(-20,0,36),foreL=(-40,0,0),armR=(-10,0,-34),loc=(0,-.07,-.12))
+    st=P(G,hips=(10,0,0),spine=(28,0,0),chest=(24,0,0),head=(24,0,0),armL=(-14,0,20),foreL=(-24,0,0),armR=(-14,0,-20),foreR=(-20,0,0),handR=(20,0,0),thighL=(-46,0,6),shinL=(64,0,0),thighR=(-8,0,-6),shinR=(48,0,0),loc=(0,-.24,0))
+    dd=P(st,hips=(76,0,0),spine=(8,0,0),chest=(4,0,0),head=(-14,30,0),thighL=(4,0,8),shinL=(12,0,0),thighR=(10,0,-8),shinR=(6,0,0),footL=(50,0,0),footR=(50,0,0),armL=(-130,0,24),foreL=(-30,0,0),armR=(-100,0,-40),foreR=(-20,0,0),handR=(60,0,0),loc=(0,-.86,.35))
+    I2=P(I,spine=(6,-6,0),chest=(7,-10,0),head=(-7,24,0),armR=(-30,0,-15),loc=(0,-.042,0))
+    return dict(idle=[(0,I),(1.4,I2),(2.8,I)],walk=gait(P(G,hips=(0,0,0),spine=(4,-4,0),chest=(4,-4,0),head=(-6,8,0)),27,36,16,.014,8,1.0),run=gait(P(R,foreL=(-84,0,0)),46,80,42,.035,24,.62),sprint=gait(P(R,foreL=(-92,0,0),armR=(10,0,-18),handR=(82,14,0)),56,100,56,.045,40,.52),
+      l1=[(0,I),(.24,wu1),(.33,m1),(.42,s1),(.56,e1),(.85,I)],l2=[(0,e1),(.18,P(e1,armR=(-60,62,-4),loc=(0,-.08,.04))),(.29,m2),(.38,s2),(.52,s2),(.82,I)],l3=[(0,s2),(.28,up),(.42,dn),(.62,dn),(1.0,I)],
+      heavy=[(0,I),(.42,th0),(.56,th1),(.8,th1),(1.15,I)],charge=[(0,I),(.42,th0),(1.4,P(th0,loc=(0,-.17,-.1)))],roll=[(0,P(R,spine=(30,0,0),loc=(0,-.2,0),thighL=(-60,0,0),shinL=(70,0,0),thighR=(-20,0,0),shinR=(60,0,0))),(.12,T(70)),(.24,T(180)),(.36,T(290)),(.46,T(356)),(.62,P(R,hips=(360,0,0),spine=(18,0,0),loc=(0,-.14,0),thighL=(-46,0,0),shinL=(60,0,0)))],
+      heal=[(0,R),(.35,drink),(.9,P(drink,head=(-30,0,0))),(1.25,R)],bell=[(0,I),(.45,ring0),(.62,ring1),(.95,ring1),(1.3,I)],hit=[(0,I),(.09,hit),(.2,hit),(.45,I)],stagger=[(0,hit),(.35,st),(1.3,P(st,spine=(32,0,0))),(1.7,I)],death=[(0,hit),(.45,kn),(.9,P(kn,spine=(34,0,0),chest=(26,0,0),head=(30,0,0))),(1.35,dd),(1.4,dd)],rest=[(0,R),(.7,kn),(2.4,P(kn,spine=(17,0,0)))],crit=[(0,I),(.25,th0),(.4,th1),(.95,th1),(1.15,wu1),(1.35,s1),(1.7,I)])
+def foe_clips(B,heavy=False,boss=False):
+    k=1.5 if heavy else 1.
+    over=P(B,hips=(-6,-10,0),spine=(-10,-8,0),chest=(-12,-10,0),head=(8,14,0),armR=(-164,0,-14),foreR=(-46,0,0),handR=(30,0,0),armL=(-140 if heavy else -40,0,14),foreL=(-60,0,0),thighL=(-34,0,2),shinL=(40,0,0))
+    slam=P(B,hips=(22,6,0),spine=(22,8,0),chest=(20,8,0),head=(-36,-10,0),armR=(-58,0,-6),foreR=(-12,0,0),handR=(62,0,0),armL=(-58 if heavy else 20,0,14),foreL=(-30,0,0),thighL=(-58,0,2),shinL=(56,0,0),thighR=(24,0,-4),shinR=(28,0,0),footR=(-34,0,0),loc=(0,-.22,.26))
+    wl=P(B,hips=(2,-44,0),spine=(6,-24,0),chest=(4,-34,0),head=(-4,84,0),armR=(-56,-40,-36),foreR=(-40,0,0),handR=(72,-46,0),armL=(-50,-20,10),foreL=(-60,0,0),thighL=(-26,0,4),shinL=(30,0,0),loc=(0,-.09,-.06))
+    mid=P(B,hips=(8,0,0),spine=(10,0,0),chest=(8,0,0),head=(-16,0,0),armR=(-82,0,-8),foreR=(-10,0,0),handR=(84,0,0),armL=(-50,0,20),thighL=(-40,0,2),shinL=(38,0,0),loc=(0,-.13,.12))
+    wr=P(mid,hips=(10,44,0),spine=(10,22,0),chest=(8,40,0),head=(-14,-76,0),armR=(-78,50,-4),handR=(80,54,0),loc=(0,-.15,.2))
+    pull=P(B,hips=(0,-44,0),spine=(4,-18,0),chest=(4,-20,0),head=(-4,70,0),armR=(26,0,-24),foreR=(-78,0,0),handR=(58,82,0),armL=(-60,-20,4),foreL=(-46,0,0),loc=(0,-.13,-.12))
+    stab=P(slam,hips=(12,26,0),spine=(14,14,0),chest=(12,22,0),head=(-22,-48,0),armR=(-78,-32,-4),foreR=(-4,0,0),handR=(80,-22,0),armL=(0,0,34),loc=(0,-.22,.4))
+    hit=P(B,hips=(-8,16,0),spine=(-16,12,0),chest=(-18,14,0),head=(20,0,0),armL=(-10,0,40),armR=(-6,0,-36),loc=(0,-.06,-.12))
+    st=P(B,hips=(8,0,0),spine=(30,0,0),chest=(26,0,0),head=(28,0,0),armL=(-20,0,10),foreL=(-14,0,0),armR=(-20,0,-10),foreR=(-14,0,0),handR=(30,0,0),thighL=(-88,0,8),shinL=(94,0,0),footL=(-4,0,0),thighR=(2,0,-8),shinR=(96,0,0),footR=(20,0,0),loc=(0,-.47,0))
+    dd=P(st,hips=(-82,0,0),spine=(4,0,0),chest=(-4,0,0),head=(-20,34,0),thighL=(-10,0,14),shinL=(22,0,0),thighR=(4,0,-10),shinR=(10,0,0),footL=(30,0,0),footR=(30,0,0),armL=(-20,0,70),foreL=(-20,0,0),armR=(-30,0,-60),foreR=(-20,0,0),loc=(0,-.84,-.3))
+    cast=P(B,hips=(0,0,0),spine=(-8,0,0),chest=(-14,0,0),head=(4,0,0),armR=(-150,0,26),foreR=(-20,0,0),handR=(60,0,0),armL=(-150,0,-30),foreL=(-20,0,0),loc=(0,.02,0))
+    rel=P(B,spine=(16,0,0),chest=(16,0,0),head=(-20,0,0),armR=(-86,0,-10),foreR=(-10,0,0),handR=(50,0,0),armL=(-86,0,12),foreL=(-8,0,0),loc=(0,-.05,.06))
+    B2=P(B,chest=(B['chest'][0]+4,)+tuple(B['chest'][1:]),loc=(0,B['loc'][1]-.015,0))
+    C=dict(idle=[(0,B),(1.5,B2),(3,B)],walk=gait(B,24,34,16,.014,6,1.15*(1.15 if heavy else 1)),run=gait(B,42,72,34,.03,20,.68*(1.2 if heavy else 1)),
+     over=[(0,B),(.5*k,over),(.62*k,over),(.62*k+.14,slam),(.62*k+.5,slam),(.62*k+1.0,B)],sweep=[(0,B),(.46*k,wl),(.54*k,wl),(.54*k+.09,mid),(.54*k+.18,wr),(.54*k+.45,wr),(.54*k+.95,B)],
+     combo=[(0,B),(.42*k,wl),(.42*k+.09,mid),(.42*k+.18,wr),(.42*k+.45,P(wr,loc=(0,-.09,.1))),(.42*k+.54,mid),(.42*k+.63,P(wl,loc=(0,-.12,.2))),(.42*k+1.0,over),(.42*k+1.14,slam),(.42*k+1.5,slam),(.42*k+2.0,B)],
+     stab=[(0,B),(.55*k,pull),(.55*k+.12,stab),(.55*k+.42,stab),(.55*k+.9,B)],cast=[(0,B),(.7,cast),(1.1,cast),(1.25,rel),(1.6,rel),(2.0,B)],
+     hit=[(0,B),(.09,hit),(.2,hit),(.5,B)],stagger=[(0,hit),(.4,st),(2.4,P(st,spine=(34,0,0))),(2.9,B)],death=[(0,hit),(.45,st),(.8,P(st,spine=(-10,0,0),chest=(-14,0,0))),(1.3,dd),(1.35,dd)])
+    if boss:
+        S=[(0,B),(.6,wl)]
+        for i in range(9): q=dict(mid); q['root']=(0,45*i,0); S.append((.75+.09*i,q))
+        for i in range(1,9): q=dict(mid); q['root']=(0,360+45*i,0); S.append((1.47+.09*i,q))
+        q=dict(wr); q['root']=(0,720,0); S.append((2.5,q)); q=dict(B); q['root']=(0,720,0); S.append((3.0,q)); C['spin']=S
+        j=P(over,thighL=(-80,0,4),shinL=(100,0,0),thighR=(-50,0,-4),shinR=(90,0,0),loc=(0,.1,0)); C['leap']=[(0,B),(.45,P(st,loc=(0,-.36,0))),(.65,j),(1.15,j),(1.3,slam),(1.85,slam),(2.4,B)]
+        C['roar']=[(0,B),(.7,P(st,loc=(0,-.4,0))),(1.4,P(cast,head=(-30,0,0))),(2.7,P(cast,head=(-34,0,0),chest=(-18,0,0))),(3.3,B)]
+    return C
+KB=dict(hips=(0,-14,0),spine=(4,-6,0),chest=(6,-8,0),head=(-8,26,0),armR=(-26,0,-18),foreR=(-58,0,0),handR=(44,14,0),armL=(-46,0,12),foreL=(-56,-20,0),thighL=(-18,0,5),shinL=(20,0,0),thighR=(10,0,-7),shinR=(16,0,0),footR=(-22,0,0),loc=(0,-.04,0))
+WB=dict(spine=(6,0,0),chest=(6,0,0),head=(-4,0,0),armR=(-34,0,-16),foreR=(-52,0,0),handR=(2,0,0),armL=(-40,0,14),foreL=(-60,0,0),loc=(0,.12,0))
+BB=dict(hips=(0,-8,0),spine=(8,-4,0),chest=(8,-6,0),head=(-14,16,0),armR=(-30,0,-24),foreR=(-50,0,0),handR=(8,0,0),armL=(-26,0,24),foreL=(-70,0,0),thighL=(-14,0,4),shinL=(16,0,0),thighR=(8,0,-5),shinR=(12,0,0),footR=(-18,0,0),loc=(0,-.03,0))
+def export(name,J,g,clips):
+    bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; sc.render.fps=30
+    conv=lambda p:(p[0],-p[2],p[1])
+    ad=bpy.data.armatures.new(name); ao=bpy.data.objects.new(name,ad); sc.collection.objects.link(ao); bpy.context.view_layer.objects.active=ao; bpy.ops.object.mode_set(mode='EDIT')
+    for n,(p,h) in J.items():
+        b=ad.edit_bones.new(n); b.head=conv(h); b.tail=Vector(conv(h))+Vector((0,0,.08)); b.roll=0; b.use_deform=True
+        if p: b.parent=ad.edit_bones[p]
+    bpy.ops.object.mode_set(mode='OBJECT')
+    me=bpy.data.meshes.new(name+'M'); me.from_pydata([conv(p) for p in g.v],[],g.f); used=sorted(set(g.m))
+    for m in used:
+        c,mt,ro=MATS[m]; x=bpy.data.materials.new(m); x.use_nodes=True; x.use_backface_culling=False; B=x.node_tree.nodes['Principled BSDF']; B.inputs['Base Color'].default_value=(*c,1);B.inputs['Metallic'].default_value=mt;B.inputs['Roughness'].default_value=ro
+        if m in('glow','blue'): B.inputs['Emission Color'].default_value=(*c,1);B.inputs['Emission Strength'].default_value=4
+        me.materials.append(x)
+    me.polygons.foreach_set('material_index',[used.index(m) for m in g.m]); me.polygons.foreach_set('use_smooth',g.sm)
+    uv=me.uv_layers.new(name='UVMap'); li=np.empty(len(me.loops),int); me.loops.foreach_get('vertex_index',li); uv.data.foreach_set('uv',np.array(g.uv)[li].ravel())
+    o=bpy.data.objects.new(name+'M',me); sc.collection.objects.link(o); o.parent=ao; vg={n:o.vertex_groups.new(name=n) for n in J}
+    for i,w in enumerate(g.w):
+        for b,x in w.items():
+            if x>.002: vg[b].add([i],x,'REPLACE')
+    md=o.modifiers.new('a','ARMATURE'); md.object=ao
+    for b in ao.pose.bones: b.rotation_mode='XYZ'
+    ao.animation_data_create()
+    for cn,K in clips.items():
+        a=bpy.data.actions.new(cn); a.use_fake_user=True; ao.animation_data.action=a
+        for t,p in K:
+            f=t*30
+            for n in J:
+                if n.startswith('cape') : continue
+                pb=ao.pose.bones[n]; pb.rotation_euler=[math.radians(v) for v in p.get(n,(0,0,0))]; pb.keyframe_insert('rotation_euler',frame=f)
+            L=p.get('loc',(0,0,0)); pb=ao.pose.bones['hips']; pb.location=L; pb.keyframe_insert('location',frame=f)
+    bpy.ops.export_scene.gltf(filepath=OUT+name+'.glb',export_format='GLB',export_animations=True,export_animation_mode='ACTIONS',export_force_sampling=True,export_optimize_animation_size=True,export_skins=True,export_materials='EXPORT',export_yup=True)
+    bpy.ops.wm.save_as_mainfile(filepath='/home/claude/game/blend/'+name+'.blend')
+    print('##',name,len(g.v),len(clips))
+if __name__=='__main__':
+    export('hero',*hero(),hero_clips()); export('ghoul',*ghoul(),foe_clips(E)); export('knight',*knight(),foe_clips(KB,True)); export('wraith',*wraith(),foe_clips(WB)); export('boss',*boss(),foe_clips(BB,True,True))
