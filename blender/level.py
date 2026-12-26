@@ -190,7 +190,7 @@ wallx('x',-4,4,-36,2.4,0,13,[(0,2.5,0,3.4)]); wallx('x',-4,4,-41,2.0,0,13,[(0,2.
 box('floor',-4.,-.6,-42,4.,0,-34,c=False,st=1.); flo(-4,-42,4,-34,0); box('wall',-4,0,-40,-3.6,8,-37.2); box('wall',3.6,0,-40,4,8,-37.2); quad('wall',(-4,8,-40),(8,0,0),(0,0,3)); torch(-3.6,2.7,-38.6,1,0); torch(3.6,2.7,-38.6,-1,0); banner(-3.2,10.5,-34.6,'x',1.3,4.5); banner(3.2,10.5,-34.6,'x',1.3,4.5)
 ground('floor',-18,-78,18,-42,0,1.); flo(-18,-78,18,-42,0); cliff(-20,-150,20,-40,-.4,flare=14,seed=5,st=2.6)
 wallx('x',-19,-3.9,-41.4,1.6,-3,9); wallx('x',3.9,19,-41.4,1.6,-3,9)
-wallx('z',-79,-41,18.8,1.6,-4,10); wallx('z',-79,-41,-18.8,1.6,-4,10); merlons('z',-79,-41,18.8,10); merlons('x',-18,-12,-41.4,9); merlons('x',12,18,-41.4,9); merlons('z',-79,-41,-18.8,10)
+wallx('z',-79,-41,18.8,1.6,-4,10); wallx('z',-79,-41,-18.8,1.6,-4,10,[(-61,.72,6.9,8.05),(-69,.72,6.9,8.05)],glass='glass'); merlons('z',-79,-41,18.8,10); merlons('x',-18,-12,-41.4,9); merlons('x',12,18,-41.4,9); merlons('z',-79,-41,-18.8,10)
 for sx in(1,-1): tower(sx*18.8,-41.4,3.0,-8,24,win=True); tower(sx*19.2,-79,3.6,-8,30)
 # Arkaden Ost
 wallx('z',-76,-44,13.6,.8,0,6.2,[(-47.5-5*i,1.9,0,2.6) for i in range(6)]); box('stone',13.2,6.2,-76,18.1,6.55,-44,c=False); box('stone',13.0,6.1,-76,13.3,6.7,-44,c=False,bev=.05)
@@ -388,6 +388,45 @@ for i in range(24):
     a=(i-.5)*2*math.pi/24; q=(RR-1.02)*math.sin(a),CZ+(RR-1.02)*math.cos(a)
     if i%2==0: rbanner(q[0],Y+13.4,q[1],a,1.15,6.2)
 for i in(4,7,10,15,18,21): a=(i-.5)*2*math.pi/24; statue((RR-1.95)*math.sin(a),Y,CZ+(RR-1.95)*math.cos(a),a+math.pi,1.7,1.5)
+# ===================== Burghof: Laternenketten, gestuerzte Glocke, Brunnenwasser
+def bellat(x,y,z,s,mat='gold'):
+    P=[(0,.01),(-.03,.12),(-.12,.27),(-.35,.36),(-.75,.44),(-.98,.58),(-1.06,.68),(-1.1,.69),(-1.06,.60),(-.7,.40),(-.3,.30),(-.1,.15)]
+    lathe(mat,x,z,[(y+a*s,r*s) for a,r in P],24,sub=2,cap=False)
+    for t,r in((-.2,.33),(-.9,.52)): lathe(mat,x,z,[(y+(t-.03)*s,r*s),(y+t*s,(r+.03)*s),(y+(t+.03)*s,r*s)],24,cap=False)
+def dreh(teil,mitte,ax,az,ay=0):
+    global zone
+    alt,zone=zone,'tmp'; teil(); q=Z.pop('tmp'); zone=alt; ca,sa,cz,sz,cy_,sy=math.cos(ax),math.sin(ax),math.cos(az),math.sin(az),math.cos(ay),math.sin(ay); V=[]
+    for X,Y_,W in q.v:
+        Y_,W=Y_*ca-W*sa,Y_*sa+W*ca; X,Y_=X*cz-Y_*sz,X*sz+Y_*cz; X,W=X*cy_+W*sy,-X*sy+W*cy_; V.append((mitte[0]+X,mitte[1]+Y_,mitte[2]+W))
+    g=G(); L=len(g.m); g.add(V,q.f,q.m[0]); g.m[L:]=q.m
+def laterne(x,y,z):
+    tub('iron',[(x,y+.62,z),(x,y+.34,z)],.012,4); lathe('iron',x,z,[(.18,.20),(.34,.02)],6,y=y); lathe('iron',x,z,[(-.24,.02),(-.20,.16),(-.16,.16)],6,y=y)
+    for i in range(4): a=i*math.pi/2+.4; tub('iron',[(x+.16*math.sin(a),y-.18,z+.16*math.cos(a)),(x+.19*math.sin(a),y+.19,z+.19*math.cos(a))],.011,4)
+    lathe('wax',x,z,[(-.17,.05),(-.05,.045),(-.04,.01)],6,y=y); flame(x,y+.02,z,.72)
+def girlande(a,b,sag,n):
+    a,b=np.array(a,float),np.array(b,float); f=lambda t:a+(b-a)*t-np.array((0,sag*4*t*(1-t),0)); tub('iron',[f(t) for t in np.linspace(0,1,19)],.028,4)
+    for i in range(n): q=f((i+1)/(n+1)); laterne(q[0],q[1]-.62,q[2]); light(q[0],q[1]-.6,q[2],26,(1,.55,.23),.2)
+zone='yard'
+for z,sg in((-47.5,2.0),(-54.5,2.4),(-65.5,2.4),(-72,1.9)): girlande((-17.9,9.3,z),(13.1,8.2 if z!=-65.5 else 8.6,z-1),sg,6)
+for q in((13.1,8.2,-48.5),(13.1,8.2,-55.5),(13.1,8.6,-66.5),(13.1,8.2,-73)): tub('iron',[(q[0],6.4,q[2]),q],.06,5)
+for z in(-61,-69): light(-17.2,8.1,z,55,(.55,.42,1),.4)
+banner(-17.86,9.4,-50.5,'z',1.7,4.2); banner(-14.66,5.5,-66.2,'z',1.5,3.8); banner(-14.66,5.5,-60.3,'z',1.2,3.4)
+for s in(1,-1): banner(s*13.6,8.6,-40.45,'x',1.9,5.6); banner(s*8.3,5.5,-73.25,'x',1.2,3.5); statue(s*4.4,0,-71.4,0,1.45,1.25)
+quad('carpet',(-1.25,.022,-42),(2.5,0,0),(0,0,-14.4),1.); quad('carpet',(-1.25,.022,-63.7),(2.5,0,0),(0,0,-13.6),1.)
+V=[(0,.84,-60)]+[(2.98*math.sin(i*math.pi/18),.84,-60+2.98*math.cos(i*math.pi/18)) for i in range(36)]; G().add(V,[(0,1+i,1+(i+1)%36) for i in range(36)],'water',None,None,False)
+V=[(0,2.16,-60)]+[(1.28*math.sin(i*math.pi/10),2.16,-60+1.28*math.cos(i*math.pi/10)) for i in range(20)]; G().add(V,[(0,1+i,1+(i+1)%20) for i in range(20)],'water',None,None,False)
+# Die Hofglocke ist aus dem Stuhl gestuerzt und steckt schraeg im Pflaster
+def gross():
+    bellat(0,0,0,2.7,'bronze'); ball(G(),(.25,-2.75,-.75),.32,'iron',None,10,7); tub('iron',[(0,0,0),(.25,-2.7,-.72)],.07,6)
+    for a in(0,1.57): tub('bronze',[(.42*math.cos(q)*math.cos(a),.02+.42*math.sin(q),.42*math.cos(q)*math.sin(a)) for q in np.linspace(0,math.pi,9)],.085,6)
+    tub('black',[(1.90*math.sin(b),y_,1.90*math.cos(b)) if y_<-2.6 else (r_*2.7*math.sin(b),y_,r_*2.7*math.cos(b)) for y_,b,r_ in((-2.98,.62,.70),(-2.65,.55,.60),(-2.3,.66,.50),(-2.02,.56,.462),(-1.6,.63,.425))],[.07,.06,.05,.035,.01],5)
+dreh(gross,(-12.1,2.35,-60.6),-1.17,0,.55); cyl(-10.9,-58.5,1.75,0,3); cyl(-11.8,-60.1,1.2,0,3); light(-8.2,.8,-55.6,9,(1,.5,.2),.3); candles(-8.2,0,-60.6,9,9,.5)
+for a,b,rr in(((-12.9,.12,-60.8),(-9.2,.3,-61.6),.17),((-13.2,.1,-55.7),(-10.1,1.5,-60.9),.15),((-8.7,.13,-56.2),(-7.9,.13,-59.0),.13)): tub('wood',[a,b],rr,6)
+for i in range(16): a=i*.4; rockp(-10.9+(1.9+U(0,.5))*math.sin(a),.02,-58.2+(1.9+U(0,.5))*math.cos(a),U(.14,.42),'stone')
+tree(-12.2,0,-44.9,1.45); tree(11.7,0,-65,1.35)
+for x,z in((-7.4,-66.8),(7.6,-58.6)):
+    for e in(1,-1): tub('wood',[(x+e*1.05,0,z),(x+e*.95,3.45,z)],[.13,.10],6); tub('wood',[(x+e*1.0,.9,z-.55),(x+e*1.0,.06,z+.0),(x+e*1.0,.9,z+.55)],.05,5); box('stone',x+e*1.05-.24,0,z-.24,x+e*1.05+.24,.2,z+.24,c=False,bev=.03); cyl(x+e*1.05,z,.2,0,3)
+    tub('wood',[(x-1.3,3.4,z),(x+1.3,3.4,z)],.12,6)
 # ===================== bewegliche Teile
 PROP={}
 g=PROP['gate']=Geo()
@@ -424,7 +463,7 @@ OB=[]
 for zn,g in Z.items():
     for m in sorted(set(g.m)): OB.append(mk(zn+'_'+m,g,m))
 nv=sum(len(o.data.vertices) for o in OB); print('## verts',nv,'faces',sum(len(o.data.polygons) for o in OB),'objs',len(OB),'lights',len(LIT),'flames',len(FLAME))
-skip={'glass','rose','lit','black'}
+skip={'glass','rose','lit','black','water'}
 for o in OB:
     if o.name.split('_',1)[1] in skip: o.visible_shadow=False; o.hide_render=True
 for x,y,z,p,c,r in LIT:

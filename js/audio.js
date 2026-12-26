@@ -14,6 +14,7 @@ export function initAudio() {
   const w = A.createBufferSource(); w.buffer = nb; w.loop = true; const f = A.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 320; f.Q.value = .8;
   const g = A.createGain(); g.gain.value = .05; const l = A.createOscillator(), lg = A.createGain(); l.frequency.value = .09; lg.gain.value = 170; l.connect(lg); lg.connect(f.frequency); l.start(); w.connect(f); f.connect(g); g.connect(out); w.start(); initAudio.wind = g;
 }
+let brn, brk = 0; export const setBrunnen = k => { if (!A || Math.abs(k - brk) < .02 && (k || !brk)) return; if (!brn) { const w = A.createBufferSource(), f = A.createBiquadFilter(), h = A.createBiquadFilter(); w.buffer = nb; w.loop = true; w.playbackRate.value = .8; f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = .5; h.type = 'highpass'; h.frequency.value = 500; brn = A.createGain(); brn.gain.value = 0; w.connect(f); f.connect(h); h.connect(brn); brn.connect(out); w.start(); } brk = k; brn.gain.setTargetAtTime(k * .075, A.currentTime, .3); };
 export const setVolume = v => { vol = v; if (out) out.gain.setTargetAtTime(v, A.currentTime, .05); };
 export const setIndoor = k => { if (A) initAudio.wind.gain.setTargetAtTime(k ? .014 : .05, A.currentTime, 1); };
 function noise(t, dur, f0, f1, q, vol, type = 'bandpass', wet = .2) {
