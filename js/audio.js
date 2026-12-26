@@ -63,11 +63,13 @@ const VOK = { a: [[700, 1], [1150, .5], [2700, .16]], o: [[430, 1], [820, .42], 
 function chor0(t, m, d, v, vo = 'a') { const g = A.createGain(), at = Math.min(.45, d * .3); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + at); g.gain.setValueAtTime(v, t + Math.max(at, d * .75)); g.gain.linearRampToValueAtTime(0, t + d + .35); const e = t + d + .4, L = A.createOscillator(), lg = A.createGain(); L.frequency.value = r(4.6, 5.4); lg.gain.value = hz(m) * .006; L.connect(lg); L.start(t); L.stop(e); const mix = A.createGain(); for (const k of [.996, 1, 1.0045]) { const o = A.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(m) * k; lg.connect(o.frequency); o.connect(mix); o.start(t); o.stop(e); } VOK[vo].forEach(([f, a]) => { const q = A.createBiquadFilter(), w = A.createGain(); q.type = 'bandpass'; q.frequency.value = f; q.Q.value = 5; w.gain.value = a; mix.connect(q); q.connect(w); w.connect(g); }); g.connect(music); const w = A.createGain(); w.gain.value = .6; g.connect(w); w.connect(rev); }
 // Jeder Ton wird einmal berechnet (Kanal 0 trocken, Kanal 1 Hallanteil) und danach nur noch abgespielt
 const cache = new Map(), queue = [], offen = new Set(), geplant = new Set(); let busy = 0, dry = false, bytes = 0; const lebend = [];
-const wunsch = (k, eilig) => { if (cache.has(k[0]) || offen.has(k[0])) { if (eilig && offen.has(k[0])) { const i = queue.findIndex(q => q[0] === k[0]); if (i > 0) queue.unshift(...queue.splice(i, 1)); } return; } offen.add(k[0]); eilig ? queue.unshift(k) : queue.push(k); backen(); };
+let rang = 2; // 0 sofort gebraucht, 1 laufendes Stueck, 2 auf Vorrat
+const wunsch = (k, eilig) => { const g = eilig ? 0 : rang; if (cache.has(k[0])) return; if (offen.has(k[0])) { const q = queue.find(q => q[0] === k[0]); if (q) q.g = Math.min(q.g, g); return; } offen.add(k[0]); k.g = g; queue.push(k); backen(); };
+const naechster = () => { let j = 0; for (let i = 1; i < queue.length && queue[j].g; i++) if (queue[i].g < queue[j].g) j = i; return queue.splice(j, 1)[0]; };
 function backen() {
-  if (busy || !queue.length || !A) return; busy = 1; const [key, len, sr, fn, ch2] = queue.shift(), alt = [A, out, rev, music];
+  if (busy || !queue.length || !A) return; busy = 1; const [key, len, sr, fn, ch2] = naechster(), alt = [A, out, rev, music];
   let o; try { o = new OfflineAudioContext(ch2 ? 2 : 1, Math.ceil(len * sr), sr); const dr = o.createGain(), we = o.createGain(); if (ch2) { const m = o.createChannelMerger(2); dr.connect(m, 0, 0); we.connect(m, 0, 1); m.connect(o.destination); } else dr.connect(o.destination); A = o; out = music = dr; rev = we; fn(); } catch { o = null; } [A, out, rev, music] = alt;
-  const weiter = () => { offen.delete(key); busy = 0; setTimeout(backen, 4); }; if (!o) { weiter(); return; }
+  const weiter = () => { offen.delete(key); busy = 0; setTimeout(backen, queue.some(q => q.g < 2) ? 2 : 22); }; if (!o) { weiter(); return; }
   o.startRendering().then(b => { cache.set(key, b); bytes += b.length * b.numberOfChannels * 4; for (const [q, w] of cache) { if (bytes < 9e7) break; if (q.startsWith('fx')) continue; cache.delete(q); bytes -= w.length * w.numberOfChannels * 4; } }).catch(() => { }).finally(weiter);
 }
 function abspielen(b, t, v, ziel, mus) {
@@ -99,9 +101,9 @@ const m3 = [0, 3, 7], M3 = [0, 4, 7], TH = [
 let theme = 0, thT, hold = false;
 const still = () => { for (const q of geplant) { try { q.stop(); } catch { } } geplant.clear(); };
 // Ein Stueck trocken durchspielen: alle Klaenge landen vorab im Speicher
-const fertig = new Set(); function vorab(m, th = theme, n = 224) { const k = m + th; if (!A || fertig.has(k)) return; fertig.add(k); const alt = [mode, theme, stp, next]; mode = m; theme = th; next = 0; dry = true; try { for (stp = 0; stp < n; stp) takt(); } finally { dry = false; [mode, theme, stp, next] = alt; } }
+const fertig = new Set(); function vorab(m, th = theme, n = 224, g = 2) { const k = m + th; if (!A || fertig.has(k + '1') || g > 1 && fertig.has(k + g)) return; rang = g; fertig.add(k + g); const alt = [mode, theme, stp, next]; mode = m; theme = th; next = 0; dry = true; try { for (stp = 0; stp < n; stp) takt(); } finally { rang = 2; dry = false; [mode, theme, stp, next] = alt; } }
 export const vorbereiten = () => { for (const n of SFXN) for (let i = 0; i < 3; i++) if (!i || !LANG[n]) wunsch(sfxKey(n, i)); };
-export const setTheme = k => { if (theme === k) return; theme = k; if (!A) return; vorab('amb', k); const B = { 1: ['boss', 'boss2'], 2: ['forge', 'forge2'], 4: ['forge', 'forge2'], 3: ['watch', 'watch2'] }[k]; if (B) B.forEach(m => vorab(m, k, 390)); if (mode !== 'amb') return; const g = music.gain; g.cancelScheduledValues(A.currentTime); g.setTargetAtTime(.0001, A.currentTime, .16); hold = true; clearTimeout(thT); thT = setTimeout(() => { still(); hold = false; stp = 0; next = 0; g.setTargetAtTime(.5, A.currentTime, .12); }, 800); };
+export const setTheme = k => { if (theme === k) return; theme = k; if (!A) return; vorab('amb', k, 224, 1); const B = { 1: ['boss', 'boss2'], 2: ['forge', 'forge2'], 4: ['forge', 'forge2'], 3: ['watch', 'watch2'] }[k]; if (B) B.forEach(m => vorab(m, k, 390)); if (mode !== 'amb') return; const g = music.gain; g.cancelScheduledValues(A.currentTime); g.setTargetAtTime(.0001, A.currentTime, .16); hold = true; clearTimeout(thT); thT = setTimeout(() => { still(); hold = false; stp = 0; next = 0; g.setTargetAtTime(.5, A.currentTime, .12); }, 800); };
 function sched() {
   if (!A || mode === 'none' || (hold && mode === 'amb')) return; if (next < A.currentTime) next = A.currentTime + .05;
   while (next < A.currentTime + .8) takt();
@@ -153,5 +155,5 @@ function takt() {
     } stp++;
   }
 }
-export const setMusic = m => { if (m === mode) return; mode = m; if (A) { still(); vorab(m, theme, m === 'amb' ? 224 : 390); if (m === 'amb' && theme === 0) vorab('glock'); hold = false; clearTimeout(thT); music.gain.cancelScheduledValues(A.currentTime); music.gain.setTargetAtTime(.5, A.currentTime, .05); } stp = 0; next = 0; clearInterval(timer); if (m !== 'none') timer = setInterval(sched, 90); };
+export const setMusic = m => { if (m === mode) return; mode = m; if (A) { still(); vorab(m, theme, m === 'amb' ? 224 : 390, 1); if (m === 'amb' && theme === 0) vorab('glock'); hold = false; clearTimeout(thT); music.gain.cancelScheduledValues(A.currentTime); music.gain.setTargetAtTime(.5, A.currentTime, .05); } stp = 0; next = 0; clearInterval(timer); if (m !== 'none') timer = setInterval(sched, 90); };
 export const klangStand = () => ({ cache: cache.size, warten: queue.length, mb: +(bytes / 1e6).toFixed(1), live: lebend.length, zustand: A?.state });
