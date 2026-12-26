@@ -288,11 +288,11 @@ for i in range(N):
     y0=Y if i else Y+7; quad('wall',p(a1,y0),p(a0,y0)-p(a1,y0),(0,20-(y0-Y),0),1.4)
     q=p(a0,0,RR-.3); lathe('stone',q[0],q[2],[(Y,.75),(Y+.3,.75),(Y+.45,.5),(Y+14,.42),(Y+14.3,.62),(Y+14.8,.75)],12); T=[p(a0,Y+14.8+11*math.sin(t),(RR-.3)*math.cos(t)) for t in np.linspace(0,1.5,11)]; tub('stone',T,.28,7)
     if i not in(0,11,12,13):
-        w=1.25; c=p(am,0,RR-.06); X=(p(a0,0)-p(a1,0)); X/=np.linalg.norm(X); nr=-np.array((math.sin(am),0,math.cos(am))); s0,sp=Y+3.6,Y+9.4; Q=[];uv=[];F=[]
+        w=1.25; c=p(am,0,RR*math.cos(math.pi/N)-.12); X=(p(a0,0)-p(a1,0)); X/=np.linalg.norm(X); nr=-np.array((math.sin(am),0,math.cos(am))); s0,sp=Y+3.6,Y+9.4; Q=[];uv=[];F=[]
         for k,d in enumerate(np.linspace(-w,w,11)):
             for y in(s0,sp+arcy(d,w)): Q.append(c+X*d+(0,y,0)); uv.append(((d+w)/(2*w),(y-s0)/(sp+arcy(0,w)-s0)))
         for k in range(10): F.append((2*k,2*k+2,2*k+3,2*k+1))
-        G().add(Q,F,'glass',uv,None,False); o=nr*.05; tub('stone',[c+X*-w+(0,s0,0)+o,c+X*-w+(0,sp,0)+o]+[c+X*d+(0,sp+arcy(d,w),0)+o for d in np.linspace(-w,w,13)]+[c+X*w+(0,s0,0)+o,c-X*w+(0,s0,0)+o],.16); tub('stone',[c+(0,s0,0)+o,c+(0,sp+1.2,0)+o],.07); l=c+nr*1.4; light(l[0],Y+6.5,l[2],70,(.4,.55,1),.8)
+        G().add(Q,F,'glass',uv,None,False); o=nr*.05; tub('stone',[c+X*-w+(0,s0,0)+o,c+X*-w+(0,sp,0)+o]+[c+X*d+(0,sp+arcy(d,w),0)+o for d in np.linspace(-w,w,13)]+[c+X*w+(0,s0,0)+o,c-X*w+(0,s0,0)+o],.16); tub('stone',[c+(0,s0,0)+o,c+(0,sp+1.2,0)+o],.07); l=c+nr*1.4; light(l[0],Y+6.5,l[2],150,(.42,.55,1) if i%2 else (.78,.40,1),.8)
     if i%2 and i not in(1,23,11,13): q=p(am,0,RR-1.6); candles(q[0],Y,q[2],10,60,.5)
 V=[];uv=[]
 for j in range(9):
@@ -365,6 +365,29 @@ for i in range(2,23,2):
     a=i*2*math.pi/24; X=(RR-1.0)*math.sin(a); Zz=CZ+(RR-1.0)*math.cos(a)
     if i in(10,14): continue
     ang=math.atan2(X,Zz-CZ); q=Geo(); garg(X,Y+15,Zz,ang+math.pi,1.1)
+# ===================== Radleuchter, Fahnen und steinerne Laeuter
+def leuchter(x,y,z,r,top,p=150,n=8):
+    tub('iron',[(x+r*math.sin(a),y,z+r*math.cos(a)) for a in np.linspace(0,6.2832,25)],.055,6,cap=False); tub('gold',[(x+r*.94*math.sin(a),y+.10,z+r*.94*math.cos(a)) for a in np.linspace(0,6.2832,25)],.022,5,cap=False)
+    for i in range(4): a=i*math.pi/4; tub('iron',[(x+r*math.sin(a),y,z+r*math.cos(a)),(x-r*math.sin(a),y,z-r*math.cos(a))],.03,5)
+    for i in range(4): a=i*math.pi/2+.4; tub('iron',[(x+r*math.sin(a),y,z+r*math.cos(a)),(x,y+r*1.25,z)],.022,4)
+    lathe('gold',x,z,[(-.52,.01),(-.42,.09),(-.28,.05),(-.12,.17),(0,.19),(.1,.06),(.2,.05)],10,y=y); tub('iron',[(x,y+r*1.25,z),(x,top,z)],.035,5)
+    for i in range(n): a=(i+.5)*2*math.pi/n; q=(x+r*math.sin(a),z+r*math.cos(a)); lathe('iron',*q,[(.03,.03),(.10,.12),(.13,.12)],7,y=y); lathe('wax',*q,[(.12,.05),(.40+.10*(i%3),.045),(.41+.10*(i%3),.01)],7,y=y); flame(q[0],y+.49+.10*(i%3),q[1],.95)
+    light(x,y+.75,z,p,(1,.55,.23),.5)
+def rbanner(x,y,z,a,w,h):
+    N_,M_=6,12; X=np.array((math.cos(a),0,-math.sin(a))); D=np.array((math.sin(a),0,math.cos(a))); V=[];uv=[]
+    for j in range(M_+1):
+        for i in range(N_+1):
+            u,v=i/N_,j/M_; o=.09*math.sin(u*8+v*3+a*5)*v; V.append(np.array((x,y-h*v-(.5*(1-abs(2*u-1)) if j==M_ else 0),z))+X*(u-.5)*w-D*o); uv.append((1-u,1-v))
+    G().add(V,[(j*(N_+1)+i,(j+1)*(N_+1)+i,(j+1)*(N_+1)+i+1,j*(N_+1)+i+1) for j in range(M_) for i in range(N_)],'banner',uv); e=X*w*.58; tub('iron',[np.array((x,y+.03,z))-e,np.array((x,y+.03,z))+e],.035,5)
+zone='nave'
+for z in(-105,-117,-129,-141): leuchter(0,Y+7.4,z,1.35,Y+18,130)
+zone='boss'
+for i in range(6): a=i*math.pi/3+math.pi/6; leuchter(13.2*math.sin(a),Y+8.3+.5*(i%2),CZ+13.2*math.cos(a),1.6,Y+20.5,170)
+for i in range(24):
+    if i in(0,1,11,12,13): continue
+    a=(i-.5)*2*math.pi/24; q=(RR-1.02)*math.sin(a),CZ+(RR-1.02)*math.cos(a)
+    if i%2==0: rbanner(q[0],Y+13.4,q[1],a,1.15,6.2)
+for i in(4,7,10,15,18,21): a=(i-.5)*2*math.pi/24; statue((RR-1.95)*math.sin(a),Y,CZ+(RR-1.95)*math.cos(a),a+math.pi,1.7,1.5)
 # ===================== bewegliche Teile
 PROP={}
 g=PROP['gate']=Geo()

@@ -299,6 +299,18 @@ bellat(0,C+16.5,Z2,5.2);
 for a in(0,1.571,3.14,4.71): chainv(1.1*math.sin(a),Z2+1.1*math.cos(a),C+16.4,C+20.6,.14)
 light(0,C+8,Z2,520,(1,.55,.27),1.4)
 for i in range(16): a=i*.3927+.2; rockp(14.6*math.sin(a),C,Z2+14.6*math.cos(a),U(.1,.3),'stone')
+zone='pit'
+def rbanner(x,y,z,a,w,h):
+    N_,M_=6,12; X=np.array((math.cos(a),0,-math.sin(a))); D=np.array((math.sin(a),0,math.cos(a))); V=[];uv=[]
+    for j in range(M_+1):
+        for i in range(N_+1):
+            u,v=i/N_,j/M_; o=.09*math.sin(u*8+v*3+a*5)*v; V.append(np.array((x,y-h*v-(.5*(1-abs(2*u-1)) if j==M_ else 0),z))+X*(u-.5)*w-D*o); uv.append((1-u,1-v))
+    G().add(V,[(j*(N_+1)+i,(j+1)*(N_+1)+i,(j+1)*(N_+1)+i+1,j*(N_+1)+i+1) for j in range(M_) for i in range(N_)],'banner',uv); e=X*w*.58; tub('iron',[np.array((x,y+.03,z))-e,np.array((x,y+.03,z))+e],.035,5)
+for i in range(1,20):
+    a=(i-.5)*2*math.pi/20
+    if i%2: rbanner((RR-1.12)*math.sin(a),C+10.6,Z2+(RR-1.12)*math.cos(a),a,1.25,5.4)
+for i in range(6): a=i*math.pi/3+.26; q=(13.4*math.sin(a),Z2+13.4*math.cos(a)); k=1.5+.4*(i%3); y=C+8.6+.9*(i%2); bellat(q[0],y,q[1],k); chainv(q[0],q[1],y,C+17,.10)
+for a in(.9,-.9,2.2,-2.2): candles(17.6*math.sin(a),C,Z2+17.6*math.cos(a),12,70,.6)
 PROP={}
 g=PROP['sbell']=Geo(); sv=zone; 
 _Z=dict(Z); Z.clear(); zone='tmp'; bellat(0,0,0,1.15); g=PROP['sbell']=Z['tmp']; Z.clear(); Z.update(_Z)
