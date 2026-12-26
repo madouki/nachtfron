@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LV, lightAt, floorAt, collide } from './world.js';
 const v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3(), v4 = new T.Vector3(), q1 = new T.Quaternion(), q2 = new T.Quaternion(), q3 = new T.Quaternion();
 const S = new T.Vector3(), E = new T.Vector3(), H = new T.Vector3(), G = new T.Vector3();
-const LOOK = { cloth: [.026, .042, .052], cloth2: [.33, .29, .225], leather: [.07, .038, .022], skin: [.30, .265, .235], bone: [.55, .49, .38], rag: [.075, .062, .052], red: [.15, .010, .016], black: [.012, .012, .017], wood: [.075, .04, .02], hair: [.55, .55, .56], steel: [.40, .42, .46], dark: [.12, .12, .14], gold: [.60, .37, .13] };
+const LOOK = { cloth: [.026, .042, .052], cloth2: [.33, .29, .225], leather: [.07, .038, .022], skin: [.30, .265, .235], bone: [.55, .49, .38], rag: [.075, .062, .052], red: [.15, .010, .016], black: [.012, .012, .017], wood: [.075, .04, .02], hair: [.55, .55, .56], stone: [.085, .09, .11], steel: [.40, .42, .46], dark: [.12, .12, .14], gold: [.60, .37, .13] };
 // Schwache Hardware: alle Stoffe einer Figur zu einem Netz mit Eckpunktfarben verschmelzen
 function fuse(kind) {
   const g = LV.gltf[kind]; if (g.fused) return; g.fused = true; const L = []; g.scene.traverse(n => { if (n.isSkinnedMesh && !['glow', 'blue'].includes(n.material.name)) L.push(n); }); if (L.length < 2) return;
@@ -19,7 +19,7 @@ export class Actor {
       if (n.isBone) this.bones[n.name] = n; if (n.isMesh) {
         n.frustumCulled = false; n.castShadow = !LV.low; n.receiveShadow = !LV.low; const k = n.material.name; n.material = M[k] ??= this.mat(k, n.material);
       }
-    }); this.mix = new T.AnimationMixer(this.root); this.clips = {}; for (const a of g.animations) { const c = this.mix.clipAction(a); this.clips[a.name] = c; }
+    }); this.mix = new T.AnimationMixer(this.root); this.clips = {}; for (const a of g.animations) { if (kind === 'hero') a.tracks = a.tracks.filter(t => !/^(wA|wB|wC)\.|^weaponL\.(scale|position)/.test(t.name)); const c = this.mix.clipAction(a); this.clips[a.name] = c; }
     this.cape = [0, 1, 2, 3].map(() => ({ x: .12, z: 0, vx: 0, vz: 0 })); this.cur = null; this.ik = 0; this.ikT = o.ik ?? 0; this.grip = o.grip ?? .36; this.twist = 0; this.lyaw = 0;
   }
   mat(k, src) {
@@ -58,7 +58,7 @@ ${LIN(k, this.kind)}if(dz>0.){float nz=texture2D(map,vMapUv*.7).r*.75+hh(floor(v
     // Umhang: gedaempfte Feder je Knochen
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw), fw = vel.x * s + vel.z * c, sd = vel.x * c - vel.z * s, dy = this.yaw - (this.py ?? this.yaw); this.py = this.yaw; const tr = Math.atan2(Math.sin(dy), Math.cos(dy)) / Math.max(dt, .004);
     this.cape.forEach((k, i) => { const b = this.bones['cape' + i]; if (!b) return; const w = Math.sin(t * 2.1 + i * .9 + this.pos.x) * .035 + Math.sin(t * 3.7 + i * 1.7) * .02, tx = Math.max(-.02, Math.min(.62, fw * (i ? .045 : .085))) + w + (i ? -.02 : .09), tz = Math.max(-.4, Math.min(.4, sd * .04 - tr * .035)); k.vx += ((tx - k.x) * 60 - k.vx * 9) * dt; k.vz += ((tz - k.z) * 50 - k.vz * 8) * dt; k.x += k.vx * dt; k.z += k.vz * dt; b.rotation.set(k.x, 0, k.z); });
-    this.root.updateMatrixWorld(true); this.ik += (this.ikT - this.ik) * Math.min(1, dt * 10); if (this.ik > .02) this.solve();
+    this.root.updateMatrixWorld(true); this.ik += ((this.noik ? 0 : this.ikT) - this.ik) * Math.min(1, dt * 10); if (this.ik > .02) this.solve();
     lightAt(this.pos, this.U.pd.value, this.U.pc.value); if (this.flash.value > 0) this.flash.value = Math.max(0, this.flash.value - dt * 3.4);
   }
   solve() { // Linke Hand greift den Schaft (2-Knochen-IK)
@@ -67,7 +67,7 @@ ${LIN(k, this.kind)}if(dz>0.){float nz=texture2D(map,vMapUv*.7).r*.75+hh(floor(v
     const aim = (b, from, o, to) => { q1.setFromUnitVectors(v2.copy(from).sub(o).normalize(), v3.copy(to).sub(o).normalize()); b.getWorldQuaternion(q2); q2.premultiply(q1); b.parent.getWorldQuaternion(q3).invert(); b.quaternion.copy(q3.multiply(q2)); b.updateMatrixWorld(true); };
     const e = v4.clone(); aim(a, E, S, e); E.setFromMatrixPosition(f.matrixWorld); H.setFromMatrixPosition(h.matrixWorld); aim(f, H, E, v1.clone());
   }
-  wp(z, y, out) { return out.set(0, y, z).applyMatrix4(this.bones.weapon.matrixWorld); }
+  wp(z, y, out, b = 'weapon') { return out.set(0, y, z).applyMatrix4(this.bones[b].matrixWorld); }
   dispose(scene) { scene.remove(this.root); this.mix.stopAllAction(); this.root.traverse(n => { if (n.isMesh) { n.material.dispose(); n.skeleton?.dispose(); } }); }
 }
 export class Trail {
@@ -75,7 +75,7 @@ export class Trail {
   // Zwischen den gemessenen Klingenlagen wird rund interpoliert, damit die Spur auch bei wenig Bildern geschwungen bleibt
   update(dt, on, act, z0, z1, y0 = 0, y1 = 0) {
     this.h.forEach(q => q.l -= dt * 5.5); this.h = this.h.filter(q => q.l > 0);
-    if (on) { act.wp(z0, y0, this.x); act.wp(z1, y1, this.y); this.h.unshift({ a: this.x.toArray(), b: this.y.toArray(), l: 1 }); if (this.h.length > 18) this.h.pop(); }
+    if (on) { act.wp(z0, y0, this.x, this.bone); act.wp(z1, y1, this.y, this.bone); this.h.unshift({ a: this.x.toArray(), b: this.y.toArray(), l: 1 }); if (this.h.length > 18) this.h.pop(); }
     const H = this.h, L = H.length; this.m.visible = L > 1; if (L < 2) return;
     for (let i = 0; i < this.n; i++) {
       const u = i / (this.n - 1) * (L - 1), k = Math.min(L - 2, Math.floor(u)), t = u - k, q0 = H[Math.max(0, k - 1)], q1 = H[k], q2 = H[k + 1], q3 = H[Math.min(L - 1, k + 2)], t2 = t * t, t3 = t2 * t;
