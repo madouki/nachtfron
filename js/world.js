@@ -145,6 +145,9 @@ function split(grp) { // je Material Abschnitte von 14 m Tiefe mit gemeinsamen E
 }
 // ---------------- Kollision
 export const dyn = []; // bewegliche Sperren: {b:[x0,y0,z0,x1,y1,z1], on:true}
+// Faecher zu 16 m: jede Abfrage sieht nur, was in ihrer Naehe liegt (Reihenfolge bleibt erhalten)
+function faecher(name, z0, z1, pad) { let M = null, n = -1; const leer = []; return z => { const L = LV[name]; if (!M || n !== L.length) { n = L.length; M = new Map(); for (const o of L) for (let k = Math.floor((z0(o) - pad) / 16), e = Math.floor((z1(o) + pad) / 16); k <= e; k++) { let b = M.get(k); if (!b) M.set(k, b = []); b.push(o); } } return M.get(Math.floor(z / 16)) ?? leer; }; }
+const colN = faecher('col', b => b[2], b => b[5], 3), cylN = faecher('cyl', c => c[1] - c[2], c => c[1] + c[2], 3), licN = faecher('lights', l => l[2], l => l[2], 13.2);
 export function floorAt(x, z, y) {
   let h = -1e9; for (const f of LV.flo) {
     let q; if (f[0] === 'c') { if ((x - f[1]) ** 2 + (z - f[2]) ** 2 > f[3] ** 2) continue; q = f[4]; }
@@ -158,8 +161,8 @@ export function collide(p, r, h = 1.7) {
     const cx = Math.max(b[0], Math.min(p.x, b[3])), cz = Math.max(b[2], Math.min(p.z, b[5])); let dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
     if (d > 1e-5) { if (d < r) { p.x = cx + dx / d * r; p.z = cz + dz / d * r; } } else { const a = [p.x - b[0], b[3] - p.x, p.z - b[2], b[5] - p.z], i = a.indexOf(Math.min(...a)); if (i === 0) p.x = b[0] - r; else if (i === 1) p.x = b[3] + r; else if (i === 2) p.z = b[2] - r; else p.z = b[5] + r; }
   };
-  for (const b of LV.col) bx(b); for (const d of dyn) if (d.on) bx(d.b);
-  for (const c of LV.cyl) { if (c[4] < y0 || c[3] > y1) continue; const dx = p.x - c[0], dz = p.z - c[1], d = Math.hypot(dx, dz), m = c[2] + r; if (d < m && d > 1e-5) { p.x = c[0] + dx / d * m; p.z = c[1] + dz / d * m; } }
+  for (const b of colN(p.z)) bx(b); for (const d of dyn) if (d.on) bx(d.b);
+  for (const c of cylN(p.z)) { if (c[4] < y0 || c[3] > y1) continue; const dx = p.x - c[0], dz = p.z - c[1], d = Math.hypot(dx, dz), m = c[2] + r; if (d < m && d > 1e-5) { p.x = c[0] + dx / d * m; p.z = c[1] + dz / d * m; } }
   if (p.z < -152 && p.z > -230 && p.y > 3) { const dx = p.x, dz = p.z + 173, d = Math.hypot(dx, dz), m = 19.9 - r; if (d > m && !(Math.abs(p.x) < 3 && p.z > -156)) { p.x = dx / d * m; p.z = -173 + dz / d * m; } }
   if (p.z < -362 && p.z > -410) { const dx = p.x, dz = p.z + 380, d = Math.hypot(dx, dz), m = 15.7 - r; if (d > m && !(Math.abs(p.x) < 2.9 && p.z > -366.5)) { p.x = dx / d * m; p.z = -380 + dz / d * m; } }
   if (p.z < -541 && p.y > 43) { const dx = p.x, dz = p.z + 556, d = Math.hypot(dx, dz), m = 16.5 - r; if (d > m && !(Math.abs(p.x) < 2.9 && p.z > -542.5)) { p.x = dx / d * m; p.z = -556 + dz / d * m; } }
@@ -186,7 +189,7 @@ function kerzen(scene) {
 }
 export function kerze(W, k, on) { k.on = on; const q = new T.Matrix4(); on ? q.makeTranslation(k.x, k.y, k.z) : q.makeScale(0, 0, 0); W.kerzen.setMatrixAt(k.i, q); W.kerzen.instanceMatrix.needsUpdate = true; for (const [i, s] of k.fi) W.flames.all[i * 4 + 3] = on ? s : 0; W.flames.a = -1; }
 export function lightAt(p, dir, col) { // Kerzenlicht fuer Figuren
-  col.setRGB(0, 0, 0); dir.set(0, .4, 0); for (const l of LV.lights) { const dx = l[0] - p.x, dy = l[1] - p.y - 1.1, dz = l[2] - p.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > 170) continue; const k = l[3] / (4 * 9.87 * (d2 + .7)) * (1 - d2 / 170), i = 1 / Math.sqrt(d2 + .1), lum = k * (l[4] + l[5] + l[6]); col.r += k * l[4]; col.g += k * l[5]; col.b += k * l[6]; dir.x += dx * i * lum; dir.y += dy * i * lum; dir.z += dz * i * lum; } if (p.z < -410 && (p.z > -486 || p.z < -522)) { col.r += .30; col.g += .36; col.b += .56; dir.x += MOON.x * .9; dir.y += MOON.y * 1.6; dir.z += MOON.z * .5; } dir.normalize();
+  col.setRGB(0, 0, 0); dir.set(0, .4, 0); for (const l of licN(p.z)) { const dx = l[0] - p.x, dy = l[1] - p.y - 1.1, dz = l[2] - p.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > 170) continue; const k = l[3] / (4 * 9.87 * (d2 + .7)) * (1 - d2 / 170), i = 1 / Math.sqrt(d2 + .1), lum = k * (l[4] + l[5] + l[6]); col.r += k * l[4]; col.g += k * l[5]; col.b += k * l[6]; dir.x += dx * i * lum; dir.y += dy * i * lum; dir.z += dz * i * lum; } if (p.z < -410 && (p.z > -486 || p.z < -522)) { col.r += .30; col.g += .36; col.b += .56; dir.x += MOON.x * .9; dir.y += MOON.y * 1.6; dir.z += MOON.z * .5; } dir.normalize();
 }
 
 // ---------- Sichtbare Bereiche: was hinter Mauern liegt, wird gar nicht erst gezeichnet
