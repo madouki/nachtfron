@@ -51,14 +51,14 @@ ${LIN(k, this.kind)}if(dz>0.){float nz=texture2D(map,vMapUv*.7).r*.75+hh(floor(v
   move(dx, dz, dt, edge = false) {
     const ox = this.pos.x, oz = this.pos.z; this.pos.x += dx; this.pos.z += dz; const hy = this.pos.y; if (this.jump) this.pos.y = Math.min(hy, this.jy); collide(this.pos, this.r, 1.7, hy); this.pos.y = hy; let f = floorAt(this.pos.x, this.pos.z, this.pos.y);
     if (edge && f < this.pos.y - .8) { this.pos.x = ox; this.pos.z = oz; f = floorAt(ox, oz, this.pos.y); }
-    if (this.vy > 0 || this.pos.y > f + .32 || (this.vy < 0 && this.pos.y > f + .02)) { this.vy -= 22 * dt; this.pos.y += this.vy * dt; if (this.vy <= 0 && this.pos.y <= f) { this.jump = 0; this.land = -this.vy; this.pos.y = f; this.vy = 0; } } else { this.pos.y += (f - this.pos.y) * Math.min(1, dt * 16); this.vy = 0; }
+    if (this.vy > 0 || this.pos.y > f + .32 || (this.vy < 0 && this.pos.y > f + .02)) { this.vy -= 22 * dt; this.pos.y += (this.vy + 11 * dt) * dt; if (this.vy <= 0 && this.pos.y <= f) { this.jump = 0; this.land = -this.vy; this.pos.y = f; this.vy = 0; } } else { this.pos.y += (f - this.pos.y) * Math.min(1, dt * 16); this.vy = 0; }
   }
   update(dt, t, vel = v4.set(0, 0, 0)) {
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw + this.lyaw; this.mix.update(dt); if (this.lyaw) { const b = this.bones.spine; if (b) b.rotateY(-this.lyaw * .85); }
     if (this.look && this.bones.head) { this.bones.head.rotateY(this.look); }
     // Umhang: gedaempfte Feder je Knochen
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw), fw = vel.x * s + vel.z * c, sd = vel.x * c - vel.z * s, dy = this.yaw - (this.py ?? this.yaw); this.py = this.yaw; const tr = Math.atan2(Math.sin(dy), Math.cos(dy)) / Math.max(dt, .004);
-    this.cape.forEach((k, i) => { const b = this.bones['cape' + i]; if (!b) return; const w = Math.sin(t * 2.1 + i * .9 + this.pos.x) * .035 + Math.sin(t * 3.7 + i * 1.7) * .02, tx = Math.max(-.02, Math.min(.62, fw * (i ? .045 : .085))) + w + (i ? -.02 : .09), tz = Math.max(-.4, Math.min(.4, sd * .04 - tr * .035)); k.vx += ((tx - k.x) * 60 - k.vx * 9) * dt; k.vz += ((tz - k.z) * 50 - k.vz * 8) * dt; k.x += k.vx * dt; k.z += k.vz * dt; b.rotation.set(k.x, 0, k.z); });
+    const grenz = this.jump ? .30 : .62, zug = this.jump ? Math.max(-.12, Math.min(.24, -this.vy * .034)) : 0; this.cape.forEach((k, i) => { const b = this.bones['cape' + i]; if (!b) return; const w = Math.sin(t * 2.1 + i * .9 + this.pos.x) * .035 + Math.sin(t * 3.7 + i * 1.7) * .02, tx = Math.max(this.jump ? -.16 : -.02, Math.min(grenz, fw * (this.jump ? .02 : i ? .045 : .085) + zug)) + w + (i ? -.02 : .09), tz = Math.max(-.4, Math.min(.4, sd * .04 - tr * .035)); k.vx += ((tx - k.x) * 60 - k.vx * 9) * dt; k.vz += ((tz - k.z) * 50 - k.vz * 8) * dt; k.x += k.vx * dt; k.z += k.vz * dt; b.rotation.set(k.x, 0, k.z); });
     T.Object3D.prototype.updateMatrixWorld.call(this.root, true); this.ik += ((this.noik ? 0 : this.ikT) - this.ik) * Math.min(1, dt * 10); if (this.ik > .02) this.solve();
     lightAt(this.pos, this.U.pd.value, this.U.pc.value); if (this.flash.value > 0) this.flash.value = Math.max(0, this.flash.value - dt * 3.4);
   }

@@ -286,6 +286,17 @@ def hero_clips():
     S=[(0,I),(.12,P(A,root=(0,-20,0)))]+[(.12+.055*k,P(A,root=(0,-20+61.7*k,0))) for k in range(1,13)]+[(1.05,P(I,root=(0,720,0)))]; C['dspin']=S
     wH=P(wu1,loc=(0,-.13,-.08),thighL=(-38,0,4),shinL=(46,0,0)); d2=P(dn,loc=(0,-.28,.26))
     C['h1']=[(0,I),(.38,wH),(.50,m1),(.62,s1),(.86,e1),(1.3,I)]; C['h2']=[(0,e1),(.36,P(e1,armR=(-60,62,-4),loc=(0,-.13,.04))),(.50,m2),(.62,s2),(.86,s2),(1.3,I)]; C['h3']=[(0,s2),(.44,up),(.58,d2),(.95,d2),(1.45,I)]
+    # Sprung, Fluegelschlag, Luftschritt, Fall, Landung
+    ab=P(R,hips=(10,0,0),spine=(12,0,0),chest=(8,0,0),head=(-18,0,0),thighL=(-52,0,3),shinL=(78,0,0),footL=(-20,0,0),thighR=(-20,0,-3),shinR=(66,0,0),footR=(-26,0,0),armL=(24,0,18),foreL=(-40,0,0),armR=(4,0,-22),foreR=(-46,0,0),loc=(0,-.20,0))
+    auf=P(R,hips=(4,0,0),spine=(-2,-6,0),chest=(-4,-8,0),head=(-6,12,0),thighL=(-74,0,4),shinL=(82,0,0),footL=(24,0,0),thighR=(16,0,-4),shinR=(26,0,0),footR=(34,0,0),armL=(-64,0,46),foreL=(-34,0,0),armR=(-6,0,-46),foreR=(-38,0,0),handR=(58,0,0),loc=(0,.02,0))
+    fl0=P(auf,hips=(6,0,0),spine=(-8,0,0),chest=(-14,0,0),head=(6,0,0),armL=(-24,0,118),foreL=(-14,0,0),armR=(-24,0,-112),foreR=(-16,0,0),handR=(30,0,0),thighL=(-46,0,5),shinL=(74,0,0),thighR=(-24,0,-5),shinR=(70,0,0),loc=(0,.0,0))
+    fl1=P(auf,hips=(-4,0,0),spine=(4,0,0),chest=(4,0,0),head=(-14,0,0),armL=(16,0,34),foreL=(-16,0,0),armR=(16,0,-34),foreR=(-18,0,0),handR=(54,0,0),thighL=(-6,0,3),shinL=(22,0,0),footL=(44,0,0),thighR=(16,0,-3),shinR=(20,0,0),footR=(46,0,0),loc=(0,.05,0))
+    da=P(R,hips=(52,0,0),spine=(6,0,0),chest=(4,0,0),head=(-52,0,0),armL=(38,0,20),foreL=(-10,0,0),armR=(34,0,-22),foreR=(-14,0,0),handR=(30,0,0),thighL=(-26,0,2),shinL=(30,0,0),footL=(46,0,0),thighR=(22,0,-2),shinR=(12,0,0),footR=(48,0,0),loc=(0,.06,0))
+    fa=P(R,hips=(4,0,0),spine=(6,0,0),chest=(4,0,0),head=(14,0,0),armL=(-34,0,66),foreL=(-32,0,0),armR=(-14,0,-58),foreR=(-34,0,0),handR=(48,0,0),thighL=(-44,0,6),shinL=(52,0,0),footL=(20,0,0),thighR=(-6,0,-6),shinR=(42,0,0),footR=(26,0,0),loc=(0,0,0))
+    fa2=P(fa,armL=(-30,0,74),armR=(-10,0,-64),thighL=(-38,0,6),shinL=(46,0,0),thighR=(-10,0,-6),shinR=(48,0,0))
+    la=P(R,hips=(12,0,0),spine=(18,0,0),chest=(10,0,0),head=(-16,0,0),thighL=(-78,0,6),shinL=(98,0,0),footL=(-22,0,0),thighR=(-34,0,-6),shinR=(92,0,0),footR=(-30,0,0),armL=(-20,0,34),foreL=(-30,0,0),armR=(-8,0,-34),foreR=(-36,0,0),loc=(0,-.32,0))
+    C['jup']=[(0,ab),(.10,auf),(.34,auf),(.5,P(auf,thighL=(-58,0,4),shinL=(70,0,0)))]; C['flug']=[(0,fl0),(.07,fl0),(.22,fl1),(.42,P(auf,thighL=(-40,0,4),shinL=(56,0,0)))]
+    C['dart']=[(0,auf),(.06,da),(.20,da),(.34,fa)]; C['fall']=[(0,fa),(.35,fa2),(.7,fa)]; C['lande']=[(0,P(fa,loc=(0,-.08,0))),(.07,la),(.14,la),(.40,I)]
     C['hheavy']=[(0,I),(.42,up),(.56,d2),(.98,d2),(1.4,I)]; C['hcharge']=[(0,I),(.42,up),(1.4,P(up,loc=(0,-.06,-.05)))]; C['hart']=[(0,I),(.50,up),(.64,d2),(1.05,d2),(1.45,I)]
     return C
 def foe_clips(B,heavy=False,boss=False):
