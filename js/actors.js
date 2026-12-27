@@ -14,7 +14,8 @@ function fuse(kind) {
 const LIN = (k, kind) => kind === 'hero' && k === 'cloth' ? 'if(!gl_FrontFacing)diffuseColor.rgb*=vec3(9.,.28,.5);' : '';
 export class Actor {
   constructor(kind, scene, o = {}) {
-    this.kind = kind; if (LV.low) fuse(kind); const g = LV.gltf[kind]; this.root = clone(g.scene); this.pos = new T.Vector3(); this.yaw = 0; this.r = o.r ?? .38; this.scale = o.scale ?? 1; this.root.scale.setScalar(this.scale); scene.add(this.root); this.bones = {}; this.vy = 0; this.speed = 0; this.flash = { value: 0 }; this.U = { pd: { value: new T.Vector3(0, 1, 0) }, pc: { value: new T.Color() }, pa: { value: new T.Color(.045, .058, .085) }, fl: this.flash, dz: { value: 0 }, el: { value: new T.Color(0, 0, 0) } }; this.glow = [];
+    this.kind = kind; if (LV.low) fuse(kind); const g = LV.gltf[kind]; this.root = clone(g.scene); this.root.updateMatrixWorld = () => { }; // rechnet update() selbst, der Renderer muss es nicht wiederholen
+    this.pos = new T.Vector3(); this.yaw = 0; this.r = o.r ?? .38; this.scale = o.scale ?? 1; this.root.scale.setScalar(this.scale); scene.add(this.root); this.bones = {}; this.vy = 0; this.speed = 0; this.flash = { value: 0 }; this.U = { pd: { value: new T.Vector3(0, 1, 0) }, pc: { value: new T.Color() }, pa: { value: new T.Color(.045, .058, .085) }, fl: this.flash, dz: { value: 0 }, el: { value: new T.Color(0, 0, 0) } }; this.glow = [];
     const M = {}; this.root.traverse(n => {
       if (n.isBone) this.bones[n.name] = n; if (n.isMesh) {
         n.frustumCulled = false; n.castShadow = !LV.low; n.receiveShadow = !LV.low; const k = n.material.name; n.material = M[k] ??= this.mat(k, n.material);
@@ -58,7 +59,7 @@ ${LIN(k, this.kind)}if(dz>0.){float nz=texture2D(map,vMapUv*.7).r*.75+hh(floor(v
     // Umhang: gedaempfte Feder je Knochen
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw), fw = vel.x * s + vel.z * c, sd = vel.x * c - vel.z * s, dy = this.yaw - (this.py ?? this.yaw); this.py = this.yaw; const tr = Math.atan2(Math.sin(dy), Math.cos(dy)) / Math.max(dt, .004);
     this.cape.forEach((k, i) => { const b = this.bones['cape' + i]; if (!b) return; const w = Math.sin(t * 2.1 + i * .9 + this.pos.x) * .035 + Math.sin(t * 3.7 + i * 1.7) * .02, tx = Math.max(-.02, Math.min(.62, fw * (i ? .045 : .085))) + w + (i ? -.02 : .09), tz = Math.max(-.4, Math.min(.4, sd * .04 - tr * .035)); k.vx += ((tx - k.x) * 60 - k.vx * 9) * dt; k.vz += ((tz - k.z) * 50 - k.vz * 8) * dt; k.x += k.vx * dt; k.z += k.vz * dt; b.rotation.set(k.x, 0, k.z); });
-    this.root.updateMatrixWorld(true); this.ik += ((this.noik ? 0 : this.ikT) - this.ik) * Math.min(1, dt * 10); if (this.ik > .02) this.solve();
+    T.Object3D.prototype.updateMatrixWorld.call(this.root, true); this.ik += ((this.noik ? 0 : this.ikT) - this.ik) * Math.min(1, dt * 10); if (this.ik > .02) this.solve();
     lightAt(this.pos, this.U.pd.value, this.U.pc.value); if (this.flash.value > 0) this.flash.value = Math.max(0, this.flash.value - dt * 3.4);
   }
   solve() { // Linke Hand greift den Schaft (2-Knochen-IK)
