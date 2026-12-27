@@ -3,11 +3,11 @@ import * as T from 'three';
 const v = new T.Vector3(), q = new T.Quaternion(), e = new T.Euler(), m4 = new T.Matrix4();
 const wechsel = (n, k) => { const o = []; for (let i = 0; i <= n * k; i++) { const a = Math.min(n - 1, Math.floor(i / k)), t = i / k - a, t2 = t * t, t3 = t2 * t, w = [.5 * (-t3 + 2 * t2 - t), .5 * (3 * t3 - 5 * t2 + 2), .5 * (-3 * t3 + 4 * t2 + t), .5 * (t3 - t2)], z = new Map(); [a - 1, a, a + 1, a + 2].forEach((j, c) => { j = Math.max(0, Math.min(n, j)); z.set(j, (z.get(j) || 0) + w[c]); }); o.push([...z]); } return o; }; // Zwischenpunkte auf runder Kurve
 export class Umhang {
-  constructor(a, scene, low) {
+  constructor(a, scene, low, br = 1) {
     this.a = a; this.C = 9; this.R = 12; const { C, R } = this, N = C * R; this.p = new Float32Array(N * 3); this.o = new Float32Array(N * 3); this.w = new Float32Array(3); this.ak = new Float32Array(C * 3); this.aa = new Float32Array(C * 3); this.neu = true; this.boe = 0; this.wind = 1;
     // Ansatz an den Schultern (Brustknochen) und Schnitt: oben schmal, unten weit
-    this.an = Array.from({ length: C }, (_, c) => { const t = (100 + 160 * c / (C - 1)) * Math.PI / 180; return [.232 * Math.sin(t), .150 - .050 * Math.abs(Math.cos(t)) ** 2, -.018 + .172 * Math.cos(t)]; });
-    this.lang = i => .118 * (1 + .012 * i); this.breit = i => .072 + .0082 * i;
+    this.an = Array.from({ length: C }, (_, c) => { const t = (100 + 160 * c / (C - 1)) * Math.PI / 180; return [.232 * br * Math.sin(t), .150 + .03 * (br > 1) - .050 * Math.abs(Math.cos(t)) ** 2, -.018 - .012 * (br > 1) + .172 * Math.cos(t)]; });
+    this.lang = i => .118 * (1 + .012 * i); this.breit = i => (.072 + .0082 * i) * br;
     const F = []; for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const i = r * C + c; if (r) F.push([i - C, i, this.lang(r), 1]); if (c && r) F.push([i - 1, i, this.breit(r), .8]); if (c && r) { const d = Math.hypot(this.lang(r), this.breit(r)); F.push([i - C - 1, i, d, .35], [i - C, i - 1, d, .35]); } if (r > 1) F.push([i - 2 * C, i, this.lang(r) * 1.97, .10]); }
     this.F = F; this.f = new Float32Array(F.flat());
     // Sichtbares Netz: feiner als die Rechnung, mit eingelegten Falten und zerrissenem Saum
@@ -65,7 +65,7 @@ export class Strang {
   // art: 'r' von rechts, 'l' von links, 'o' von oben, 'k' Kreisen; s = 0..1 Verlauf des Hiebs, reich = Laenge
   update(dt, boden, art, s, reich) {
     const { a, N, p, o } = this; this.m.visible = this.an && a.root.visible; if (!this.an) { this.neu = true; return; } const W = a.bones.weapon.matrixWorld; v.set(0, 0, .19).applyMatrix4(W); const hx = v.x, hy = v.y, hz = v.z; if (this.neu || Math.hypot(hx - p[0], hy - p[1], hz - p[2]) > 2) { for (let i = 0; i < N; i++) { p[i * 3] = hx; p[i * 3 + 1] = hy - i * .05; p[i * 3 + 2] = hz; } o.set(p); this.neu = false; this.len = 1.5; }
-    const ziel = art ? reich : 1.55, L = this.len += (ziel - this.len) * Math.min(1, dt * (art ? 22 : 5)), seg = L / (N - 1); this.weg += ((art ? 1 : 0) - this.weg) * Math.min(1, dt * (art ? 26 : 14)); const n = Math.max(1, Math.min(3, Math.round(dt * 60))), h = Math.min(dt, .06) / n;
+    const ziel = art ? reich : 1.95, L = this.len += (ziel - this.len) * Math.min(1, dt * (art ? 22 : 5)), seg = L / (N - 1); this.weg += ((art ? 1 : 0) - this.weg) * Math.min(1, dt * (art ? 26 : 14)); const n = Math.max(1, Math.min(3, Math.round(dt * 60))), h = Math.min(dt, .06) / n;
     for (let u = 0; u < n; u++) {
       const hv = h / (this.hv || h) * .985; this.hv = h; for (let i = 1; i < N; i++) { const j = i * 3; for (let c = 0; c < 3; c++) { let d = (p[j + c] - o[j + c]) * hv; const g = 22 * h; d = d > g ? g : d < -g ? -g : d; o[j + c] = p[j + c]; p[j + c] += d - (c === 1 ? 14 * h * h : 0); } }
       for (let it = 0; it < 12; it++) { p[0] = hx; p[1] = hy; p[2] = hz; for (let i = 1; i < N; i++) { const j = i * 3, k = j - 3, x = p[j] - p[k], y = p[j + 1] - p[k + 1], z = p[j + 2] - p[k + 2], d = Math.sqrt(x * x + y * y + z * z) || 1e-5, f = (d - seg) / d * (i === 1 ? 1 : .5); if (i > 1) { p[k] += x * f; p[k + 1] += y * f; p[k + 2] += z * f; } p[j] -= x * f; p[j + 1] -= y * f; p[j + 2] -= z * f; if (p[j + 1] < boden + .03) { p[j + 1] = boden + .03; o[j] += (p[j] - o[j]) * .22; o[j + 2] += (p[j + 2] - o[j + 2]) * .22; } } }

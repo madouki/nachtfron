@@ -2,6 +2,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 export const B = 'assets/';
+// Spielfigur: Barbar oder Jaegerin, gleiche Knochen und Bewegungen
+export const FIGUR = (() => { try { return JSON.parse(localStorage.nachtfron_opt || '{}').fig === 'hero' ? 'hero' : 'barbar'; } catch { return 'barbar'; } })(); const FIG = f => f === 'hero' ? FIGUR : f;
 export const uTime = { value: 0 }, uFlash = { value: 0 }, fogU = { uFD: { value: .018 }, uFC: { value: new T.Color(.055, .075, .115) }, uFM: { value: new T.Color(.20, .27, .40) }, uFH: { value: .09 } };
 export const MOON = new T.Vector3(-.34, .40, -.85).normalize();
 // Hoehennebel mit Mondstreuung in allen Materialien
@@ -56,11 +58,11 @@ export function skyMesh() {
 export const LV = {};
 export async function loadAll(onp, low) {
   LV.low = low;
-  const L = new T.LoadingManager(), gl = new GLTFLoader(L), tl = new T.TextureLoader(L), files = ['castle', 'hero', 'ghoul', 'knight', 'wraith', 'boss', 'under', 'diver', 'stoker', 'founder', 'tower', 'cog', 'garg', 'warden', 'ringer', 'kraehe', 'extra'], tot = Object.fromEntries(files.map(f => [f, window.__sizes[f + (low ? '_lo' : '')]])), got = {};
+  const L = new T.LoadingManager(), gl = new GLTFLoader(L), tl = new T.TextureLoader(L), files = ['castle', 'hero', 'ghoul', 'knight', 'wraith', 'boss', 'under', 'diver', 'stoker', 'founder', 'tower', 'cog', 'garg', 'warden', 'ringer', 'kraehe', 'extra'], tot = Object.fromEntries(files.map(f => [f, window.__sizes[FIG(f) + (low ? '_lo' : '')]])), got = {};
   const upd = () => onp(Math.min(.99, Object.values(got).reduce((a, b) => a + b, 0) / Object.values(tot).reduce((a, b) => a + b, 0)));
   // Wackelt die Leitung, wird jede Datei bis zu fuenfmal geholt, bevor das Spiel aufgibt
   const mal = async f => { for (let i = 0; ; i++) try { return await f(i); } catch (e) { if (i > 3) throw e; await new Promise(r => setTimeout(r, 500 * 2 ** i)); } }, js = f => mal(() => fetch(B + f).then(r => { if (!r.ok) throw Error(f + ' ' + r.status); return r.json(); }));
-  const bin0 = async f => { const src = B + f + (low ? '_lo' : '') + '.glb'; let body = null; if (window.DecompressionStream) { const r = await fetch(src + '.gz').catch(() => null); if (r?.ok) body = r.body.pipeThrough(new DecompressionStream('gzip')); } if (!body) { const r = await fetch(src); if (!r.ok) throw Error(f + ' ' + r.status); body = r.body; } const rd = body.getReader(), P = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; P.push(value); n += value.length; got[f] = n; upd(); } const u = new Uint8Array(n); let o = 0; for (const p of P) { u.set(p, o); o += p.length; } return new Promise((y, z) => gl.parse(u.buffer, '', y, z)); };
+  const bin0 = async f => { const src = B + FIG(f) + (low ? '_lo' : '') + '.glb'; let body = null; if (window.DecompressionStream) { const r = await fetch(src + '.gz').catch(() => null); if (r?.ok) body = r.body.pipeThrough(new DecompressionStream('gzip')); } if (!body) { const r = await fetch(src); if (!r.ok) throw Error(f + ' ' + r.status); body = r.body; } const rd = body.getReader(), P = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; P.push(value); n += value.length; got[f] = n; upd(); } const u = new Uint8Array(n); let o = 0; for (const p of P) { u.set(p, o); o += p.length; } return new Promise((y, z) => gl.parse(u.buffer, '', y, z)); };
   const bin = f => mal(() => bin0(f)), tex = (n, srgb) => mal(i => new Promise((y, z) => tl.load(B + n + '.jpg' + (i ? '?' + i : ''), t => { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = T.SRGBColorSpace; y(t); }, undefined, () => z(Error(n)))));
   const names = ['wall', 'floor', 'stone', 'rock', 'dirt', 'roof', 'wood'], X = {};
   if (low) js('sicht.json').then(q => LV.sicht = q).catch(() => { });
