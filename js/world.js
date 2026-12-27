@@ -252,6 +252,7 @@ export function cull(W, cam, low) {
     if (low && !inBoss && !inNave && z > -88 && z < -40 && ((zone === 'nave' && k !== 'roof' && (k === 'black' || (o.userData.z1 ?? 0) < -104)) || (zone === 'stair' && (k === 'iron' || k === 'black' || k === 'klein') && z > -66) || (zone === 'bridge' && ['leaf', 'rose_', 'vine', 'iron', 'black', 'klein'].includes(k)))) v = false;
     if (low && (k === 'leaf' || k === 'rose_' || k === 'vine')) v = v && Math.abs(z - (o.geometry.boundingSphere?.center.z ?? z)) < 30;
     if (low && v && o.userData.z1 !== undefined) { const far = k === 'wall' || k === 'roof' || k === 'floor' ? 95 : k === 'stone' ? 62 : inBoss && (k === 'banner' || k === 'iron' || k === 'klein') ? 60 : k === 'carpet' || k === 'glass' ? 50 : 30; if (z - o.userData.z1 > far || o.userData.z0 - z > far * .7) v = false; }
+    if (W.film === 'auf' && LV.low && (zone === 'stair' || zone === 'boss' || zone === 'nave' && k !== 'roof' || k === 'klein' && zone === 'yard')) v = false; // vom Gottesacker aus hinter den Mauern
     o.visible = v;
   }
   W.shaft5.visible = W.fall.visible = !inNave && !inBoss && !deep && z < -12; W.shaft3.visible = inBoss && !deep; W.shaft2.visible = deep && z > -358; W.shaft4.visible = high && z < -484 && z > -526; W.lift.visible = W.liftOn && z < -350 && !high; W.shaft.visible = z < -90 && !inBoss && !deep; W.pool.visible = z < -90 && !deep; W.petals.visible = z < -34 && z > -99; W.nebel.visible = !(inNave || inBoss || deep && !high) && !(high && z < -486 && z > -522);
