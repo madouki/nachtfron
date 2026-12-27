@@ -59,11 +59,11 @@ function knurr(t, f, d, v, to, vo = 'a', rauh = 27) { const g = A.createGain(), 
 // Jeder Effekt wird in drei Fassungen einmal berechnet und danach als fertige Aufnahme gespielt
 const LANG = { shrine: 7.2, death: 6.4, win: 6, bell: 4.8, brk: 4.4, thunder: 3.7, gust: 3.1, pickup: 2.8, roar: 2.6, gate: 2.7, parry: 2.8, small: 2.5, heal: 1.5, bats: 1.4, boom: 1, fire: .9, splash: .9, thud: .8, ghoul: .9, ghoulT: 1.3, geist: 1.7, geistT: 1.9, ritter: 1.1, ruestT: 1.5, zahn: 1.5, stein: .8, steinT: 1.3, wucht: .8, krit: 1.7, glimm: .9, uiB: .7, level: 2.8, kauz: 1.9, wolf: 3.4, fern: 8, raben: 1.5, knarz: 1.1, zisch: 1.7, amboss: 1.3, raunen: 1.8, kette: 1 }, zuletzt = {};
 const SFXN = ['hit', 'clang', 'swing', 'heavy', 'foe', 'hurt', 'roll', 'step', 'thud', 'boom', 'fire', 'small', 'bell', 'brk', 'parry', 'heal', 'kerze', 'roar', 'shrine', 'pickup', 'gust', 'thunder', 'bats', 'splash', 'gate', 'death', 'win', 'ghoul', 'ghoulT', 'geist', 'geistT', 'ritter', 'ruestT', 'zahn', 'stein', 'steinT', 'sichel', 'wucht', 'krit', 'funke', 'glimm', 'herz', 'schrittE', 'schrittW', 'schwer', 'stoff', 'asche', 'level', 'uiA', 'uiB', 'kauz', 'wolf', 'fern', 'raben', 'tropf', 'kette', 'knarz', 'zisch', 'amboss', 'raunen'];
-const sfxKey = (n, k) => ['fx' + n + k, (LANG[n] ?? .7), 32000, () => roh(n, 1, 0), 1];
+const sfxKey = (n, k) => ['fx' + n + k, (LANG[n] ?? .7), (LANG[n] ?? 0) > 3 ? 22050 : 32000, () => roh(n, 1, 0), 1];
 export const sfx = (n, v = 1, pos = null, pan = 0) => {
   if (!A) return; if (pos) { const dx = pos.x - ohr.x, dz = pos.z - ohr.z, d = Math.hypot(dx, dz, (pos.y ?? ohr.y) - ohr.y); v /= 1 + (d / 8.5) ** 2; pan = Math.max(-.8, Math.min(.8, (dx * ohr.c - dz * ohr.s) / Math.max(3.5, d) * .85)); }
   if (v < .03) return; const t = A.currentTime; if (t - (zuletzt[n] ?? -1) < .04) return; zuletzt[n] = t;
-  const k = sfxKey(n, Math.floor(r(0, 2.99))); let b = cache.get(k[0]); for (let i = 0; !b && i < 3; i++) b = cache.get('fx' + n + i);
+  const k = sfxKey(n, LANG[n] ? 0 : Math.floor(r(0, 1.99))); let b = cache.get(k[0]); for (let i = 0; !b && i < 2; i++) b = cache.get('fx' + n + i);
   if (b) return abspielen(b, t, v, out, false, pan, n.startsWith('ui') ? 1 : r(.95, 1.055)); wunsch(k, true); roh(n, v, t);
 };
 // ---- Klangbett je Gebiet: eine lange, nahtlose Schleife und dazu vereinzelte Geraeusche aus der Ferne
@@ -100,26 +100,26 @@ const naechster = () => { let j = 0; for (let i = 1; i < queue.length && queue[j
 function backen() {
   if (busy || !queue.length || !A) return; busy = 1; const [key, len, sr, fn, ch2] = naechster(), alt = [A, out, rev, music];
   let o; try { o = new OfflineAudioContext(ch2 ? 2 : 1, Math.ceil(len * sr), sr); const dr = o.createGain(), we = o.createGain(); if (ch2) { const m = o.createChannelMerger(2); dr.connect(m, 0, 0); we.connect(m, 0, 1); m.connect(o.destination); } else dr.connect(o.destination); A = o; out = music = dr; rev = we; fn(); } catch { o = null; } [A, out, rev, music] = alt;
-  const weiter = () => { offen.delete(key); busy = 0; setTimeout(backen, queue.some(q => q.g < 2) ? 2 : 22); }; if (!o) { weiter(); return; }
-  o.startRendering().then(b => { cache.set(key, b); bytes += b.length * b.numberOfChannels * 4; for (const [q, w] of cache) { if (bytes < 9e7) break; if (q.startsWith('fx')) continue; cache.delete(q); bytes -= w.length * w.numberOfChannels * 4; } }).catch(() => { }).finally(weiter);
+  const weiter = () => { offen.delete(key); busy = 0; setTimeout(backen, !queue.length || queue.some(q => !q.g) ? 4 : queue.some(q => q.g < 2) ? 18 : 45); }; if (!o) { weiter(); return; }
+  o.startRendering().then(b => { cache.set(key, b); bytes += b.length * b.numberOfChannels * 4; for (const [q, w] of cache) { if (bytes < 7e7) break; if (q.startsWith('fx')) continue; cache.delete(q); bytes -= w.length * w.numberOfChannels * 4; } }).catch(() => { }).finally(weiter);
 }
-function abspielen(b, t, v, ziel, mus, pan = 0, rate = 1) {
+function abspielen(b, t, v, ziel, mus, pan = 0, rate = 1, wet = 0) {
   const q = A.createBufferSource(), g = A.createGain(); q.buffer = b; if (rate !== 1) q.playbackRate.value = rate; g.gain.value = v; q.connect(g); let z = ziel; if (pan && A.createStereoPanner) { z = A.createStereoPanner(); z.pan.value = pan; z.connect(ziel); }
-  if (b.numberOfChannels > 1) { const s = A.createChannelSplitter(2); g.connect(s); s.connect(z, 0); s.connect(rev, 1); } else g.connect(z);
+  if (b.numberOfChannels > 1) { const s = A.createChannelSplitter(2); g.connect(s); s.connect(z, 0); s.connect(rev, 1); } else { g.connect(z); if (wet) { const w = A.createGain(); w.gain.value = wet; g.connect(w); w.connect(rev); } }
   if (mus) { geplant.add(q); q.onended = () => geplant.delete(q); } q.start(t);
 }
 const seite = (id, m) => { const k = { p: (m - 62) / 70, h: (m - 68) / 38, s: m % 2 ? .38 : -.38, c: ((m % 3) - 1) * .6 }[id] ?? 0; return Math.max(-.6, Math.min(.6, k)); };
-const stimme = (key, len, sr, ch2, fn, t, v, pan = 0) => {
-  if (dry) { wunsch([key, len, sr, () => fn(0, .5), ch2]); return; } const b = cache.get(key); if (b) { cache.delete(key); cache.set(key, b); return abspielen(b, t, v * 2 * r(.93, 1.05), music, true, pan); }
-  wunsch([key, len, sr, () => fn(0, .5), ch2], true); while (lebend.length && lebend[0] < A.currentTime) lebend.shift(); if (lebend.length > 9) return; lebend.push(t + len); lebend.sort((a, b) => a - b); fn(t, v); // noch nicht fertig: wenige Toene live, der Rest pausiert
+const stimme = (key, len, sr, wet, fn, t, v, pan = 0) => {
+  if (dry) { wunsch([key, len, sr, () => fn(0, .5), 0]); return; } const b = cache.get(key); if (b) { cache.delete(key); cache.set(key, b); return abspielen(b, t, v * 2 * r(.93, 1.05), music, true, pan, 1, wet); }
+  wunsch([key, len, sr, () => fn(0, .5), 0], true); while (lebend.length && lebend[0] < A.currentTime) lebend.shift(); if (lebend.length > 5) return; lebend.push(t + len); lebend.sort((a, b) => a - b); fn(t, v); // noch nicht fertig: wenige Toene live, der Rest pausiert
 };
 const inst = (id, fn, sr, wet) => (t, m, d, v, x) => stimme(id + m + '|' + d.toFixed(3) + '|' + (x ?? ''), d + (wet ? .5 : .15), sr, wet, (T, V) => fn(T, m, d, V, x), t, v, seite(id, m));
-const pipe = inst('p', pipe0, 24000), harp = inst('h', harp0, 32000), str = inst('s', str0, 24000), chor = inst('c', chor0, 24000, 1);
-const mt = (t, f, d, v, type = 'sine', to = 0, dst = 0, wet = .3, att = .004) => stimme(['t', f.toFixed(1), d.toFixed(2), type, to, wet, att].join('|'), d + .1, f > 2500 ? 44100 : 24000, 1, (T, V) => tone(T, f, d, V, type, to, music, wet, att), t, v);
-const mn = (t, d, f0, f1, q, v, type = 'bandpass', wet = .2) => stimme(['n', d, f0, f1, q, type, wet].join('|'), d + .1, 32000, 1, (T, V) => noise(T, d, f0, f1, q, V, type, wet), t, v);
-const pauke = (t, m, v) => stimme('pk' + m, .7, 24000, 1, (T, V) => { tone(T, hz(m) * 1.25, .55, V, 'sine', hz(m), music, .3); noise(T, .06, 420, 160, .8, V * .5, 'lowpass', .2); }, t, v);
-const glas = (t, m, v) => stimme('gl' + m, 2.7, 24000, 1, (T, V) => [[1, 1, 2.6], [3.01, .22, 1.1], [5.4, .09, .5]].forEach(([k, a, d]) => tone(T, hz(m) * k, d, V * a, 'sine', 0, music, 1.2)), t, v);
-const glocke = (t, m, v) => stimme('gk' + m, 5.2, 24000, 1, (T, V) => [[.5, .6], [1, 1], [1.19, .5], [1.5, .3], [2, .5], [2.74, .22]].forEach(([k, a]) => tone(T, hz(m) * k, 5 / Math.sqrt(k), V * a, 'sine', 0, music, .9)), t, v);
+const pipe = inst('p', pipe0, 16000), harp = inst('h', harp0, 24000), str = inst('s', str0, 16000), chor = inst('c', chor0, 16000, .6);
+const mt = (t, f, d, v, type = 'sine', to = 0, dst = 0, wet = .3, att = .004) => stimme(['t', f.toFixed(1), d.toFixed(2), type, to, wet, att].join('|'), d + .1, f > 2500 ? 32000 : 16000, wet, (T, V) => tone(T, f, d, V, type, to, music, wet, att), t, v);
+const mn = (t, d, f0, f1, q, v, type = 'bandpass', wet = .2) => stimme(['n', d, f0, f1, q, type, wet].join('|'), d + .1, Math.max(f0, f1) > 3500 ? 32000 : 16000, wet, (T, V) => noise(T, d, f0, f1, q, V, type, wet), t, v);
+const pauke = (t, m, v) => stimme('pk' + m, .7, 12000, .3, (T, V) => { tone(T, hz(m) * 1.25, .55, V, 'sine', hz(m), music, .3); noise(T, .06, 420, 160, .8, V * .5, 'lowpass', .2); }, t, v);
+const glas = (t, m, v) => stimme('gl' + m, 2.7, 24000, 1.2, (T, V) => [[1, 1, 2.6], [3.01, .22, 1.1], [5.4, .09, .5]].forEach(([k, a, d]) => tone(T, hz(m) * k, d, V * a, 'sine', 0, music, 1.2)), t, v);
+const glocke = (t, m, v) => stimme('gk' + m, 5.2, 12000, .9, (T, V) => [[.5, .6], [1, 1], [1.19, .5], [1.5, .3], [2, .5], [2.74, .22]].forEach(([k, a]) => tone(T, hz(m) * k, 5 / Math.sqrt(k), V * a, 'sine', 0, music, .9)), t, v);
 // Melodien als [Schritt, Ton, Laenge] je Takt
 const KANT = [[[0, 74, 6], [6, 77, 3], [9, 76, 3]], [[0, 74, 3], [3, 69, 3], [6, 81, 6]], [[0, 82, 6], [6, 81, 3], [9, 77, 3]], [[0, 81, 9], [9, 79, 3]], [[0, 79, 6], [6, 82, 3], [9, 81, 3]], [[0, 77, 3], [3, 74, 3], [6, 86, 6]], [[0, 85, 6], [6, 81, 3], [9, 76, 3]], [[0, 81, 4], [4, 79, 4], [8, 76, 4]]];
 const KATA = [[[0, 67, 6], [6, 70, 6]], [[0, 72, 9], [9, 70, 3]], [[0, 70, 6], [6, 67, 6]], [[0, 68, 11]], [[0, 75, 6], [6, 74, 3], [9, 72, 3]], [[0, 72, 6], [6, 68, 6]], [[0, 68, 6], [6, 72, 6]], [[0, 66, 11]]];
@@ -149,7 +149,7 @@ function lied(m) {
 const still = () => { for (const q of geplant) { try { q.stop(); } catch { } } geplant.clear(); };
 // Ein Stueck trocken durchspielen: alle Klaenge landen vorab im Speicher
 const fertig = new Set(); function vorab(m, th = theme, n = 224, g = 2) { const k = m + th; if (!A || fertig.has(k + '1') || g > 1 && fertig.has(k + g)) return; rang = g; fertig.add(k + g); const alt = [mode, theme, stp, next, kampf, drang]; kampf = drang = 1; mode = m; theme = th; next = 0; dry = true; try { for (stp = 0; stp < n; stp) takt(); } finally { rang = 2; dry = false; [mode, theme, stp, next, kampf, drang] = alt; } }
-export const vorbereiten = () => { for (const n of SFXN) for (let i = 0; i < 3; i++) if (!i || !LANG[n]) wunsch(sfxKey(n, i)); };
+export const vorbereiten = () => { for (const n of SFXN) for (let i = 0; i < 2; i++) if (!i || !LANG[n]) wunsch(sfxKey(n, i)); };
 export const setTheme = k => { if (theme === k) return; theme = k; if (!A) return; vorab('amb', k, 224, 1); const B = { 1: ['boss', 'boss2'], 2: ['forge', 'forge2'], 4: ['forge', 'forge2'], 3: ['watch', 'watch2'] }[k]; if (B) B.forEach(m => vorab(m, k, 390)); if (mode !== 'amb') return; const g = music.gain; g.cancelScheduledValues(A.currentTime); g.setTargetAtTime(.0001, A.currentTime, .16); hold = true; clearTimeout(thT); thT = setTimeout(() => { still(); hold = false; stp = 0; next = 0; g.setTargetAtTime(.5, A.currentTime, .12); }, 800); };
 function sched() {
   if (!A || mode === 'none' || (hold && mode === 'amb')) return; if (next < A.currentTime) next = A.currentTime + .05;
