@@ -3,7 +3,7 @@ import json as _j
 _s=open('/home/claude/game/blend/level2.py').read(); _pre=_s[:_s.index('# ---------- Schachtgrund')]; _post=_s[_s.index('# ===================== Blender'):]
 exec(_pre)
 Z.clear(); COL.clear(); CYL.clear(); FLO.clear(); LIT.clear(); FLAME.clear(); random.seed(77) if 'random' in globals() else None
-ORT=[(-11.5,1,14),(10,7,-122),(-8.75,-23,-326.6),(8,40,-466),(8,40,-507),(0,-18,-260),(-6,-18,-300),(6,-18,-300),(11,2,-43),(-10,8,-108),(-9,-18,-283.5),(16,-20,-328),(14,42,-461.5)]
+ORT=[(-11.5,1,14),(10,7,-122),(-8.75,-23,-326.6),(8,40,-466),(8,40,-507),(0,-18,-260),(-6,-18,-300),(6,-18,-300),(11,2,-43),(-10,8,-108),(-9,-18,-283.5),(16,-20,-328),(14,42,-461.5),(-14.2,1,-43),(-10,6,-114.4),(-11,-18,-296),(-9,-22,-353),(-11,41,-517.9)]
 FREMD=[]
 for f in('level','under','tower'):
     for l in _j.load(open('/home/claude/game/site/assets/%s.json'%f))['lights']:
@@ -103,6 +103,23 @@ zone='spire'
 saeule(14.6,-460.6,1.35,H+3.3,36); lathe('wall',14.6,-460.6,[(H-33,1.1),(H+2.4,1.1)],16,cap=False)
 for a in(0,70,140,215,290): t=math.radians(a); pinn(14.6+1.12*math.sin(t),H+3.3,-460.6+1.12*math.cos(t),.34) if a not in(215,) else None
 rabe(15.2,H+3.3,-460.0,2.6,1.3); candles(14.9,H+3.3,-461.2,5,40,.2); light(14.4,H+5.2,-460.6,40,(1,.6,.3),.3)
+zone='crypt'
+# ---------- Vermauerte Nischen: Rahmen an der Wand, die Fuellung ist eine bewegliche Mauer im Spiel
+def nische(wx,wz,nx,nz,y,p=26):
+    def q(m,u0,y0,d0,u1,y1,d1,c=False,bev=.03):
+        X=[wx+nx*d+(-nz)*u for u in(u0,u1) for d in(d0,d1)]; Q=[wz+nz*d+nx*u for u in(u0,u1) for d in(d0,d1)]; box(m,min(X),y0,min(Q),max(X),y1,max(Q),c=c,bev=bev,st=.45) if m=='wall' else box(m,min(X),y0,min(Q),max(X),y1,max(Q),c=c,bev=bev)
+        if c: COL.append([round(float(v),3) for v in(min(X),y0,min(Q),max(X),y1,max(Q))])
+    W=lambda u,h,d:(wx+nx*d-nz*u,y+h,wz+nz*d+nx*u)
+    for e in(1,-1): q('stone',e*.76,y,0,e*1.12,y+2.02,.78,c=True); q('stone',e*.70,y,0,e*1.20,y+.20,.86); q('stone',e*.70,y+1.86,0,e*1.20,y+2.02,.86); tub('stone',[W(e*.94,.2,.80),W(e*.94,1.0,.81),W(e*.94,1.86,.80)],[.085,.075,.085],8); candles(*W(e*1.02,0,1.02),3,p,.10)
+    q('stone',-1.24,y+2.02,0,1.24,y+2.30,.90); q('black',-.76,y+.0,.012,.76,y+2.02,.03)
+    P=[(-1.16,2.30),(1.16,2.30),(.62,2.78),(0,3.18),(-.62,2.78)]; V=[W(u,h,.72) for u,h in P]+[W(u,h,.0) for u,h in P]; G().add(V,[(0,1,2,4),(4,2,3)]+[(i,5+i,5+(i+1)%5,(i+1)%5) for i in range(1,5)],'stone',smooth=False)
+    for e in(1,-1): tub('stone',[W(e*1.16,2.33,.76),W(e*.64,2.80,.77),W(0,3.22,.78)],[.055,.05,.05],6); a=W(e*1.06,2.30,.62); pinn(a[0],a[1],a[2],.42)
+    a=W(0,2.52,.82); skull(a[0],a[1],a[2],math.atan2(nx,nz),1.25); a=W(0,3.2,.7); ball(G(),a,.07,'stone',None,8,6)
+zone='yard'; nische(-14.2,-42.02,0,-1,0)
+zone='nave'; nische(-10.98,-114.4,1,0,5)
+zone='crypt'; nische(-11.98,-296.0,1,0,-20)
+zone='forge'; nische(-9.0,-353.98,0,1,-23)
+zone='spire'; nische(-12.18,-517.9,1,0,40)
 zone='crypt'
 light(0,B+6.5,-256,170,(.42,.60,1.),1.2); light(0,B+6,-296,120,(.35,.62,.8),1.2); huelle(-7.02,B-.3,-264.02,7.02,B+9,-249.98); huelle(-12.02,B-.3,-304.02,12.02,B+9.5,-265.2)
 PROP={}

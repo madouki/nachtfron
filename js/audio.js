@@ -29,7 +29,7 @@ export const sfx = (n, v = 1, pos = null, pan = 0, hoch = 0) => {
 };
 // ---- Musik: ein Stueck mit genauer Schleife, der Nachklang ueberlappt den Neuanfang. Gefecht und Endspurt liegen als zweite Spur darueber.
 let spieler = null, soll = '';
-const HART = { boss: 1, boss2: 1, forge: 1, forge2: 1, watch: 1, watch2: 1, glock: 1, sieg: 1 };
+const HART = { boss: 1, boss2: 1, forge: 1, forge2: 1, watch: 1, watch2: 1, glock: 1, sieg: 1, stunde: 1 };
 const name = () => mode === 'amb' ? 'amb' + theme : mode, spur = n => n.startsWith('amb') ? 'k' + n[3] : { boss2: 'dboss2', forge2: 'dforge2', watch2: 'dwatch2', glock: 'dglock' }[n];
 function weg(s, z) { if (!s) return; s.g.gain.cancelScheduledValues(A.currentTime); s.g.gain.setTargetAtTime(0, A.currentTime, z); s.ende = 1; setTimeout(() => { for (const t of s.teile) for (const q of t.q) try { q.stop(); } catch { } s.g.disconnect(); }, z * 6000); }
 async function wechsel() {
