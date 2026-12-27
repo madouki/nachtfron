@@ -1,6 +1,7 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+export const B = 'assets/';
 export const uTime = { value: 0 }, uFlash = { value: 0 }, fogU = { uFD: { value: .018 }, uFC: { value: new T.Color(.055, .075, .115) }, uFM: { value: new T.Color(.20, .27, .40) }, uFH: { value: .09 } };
 export const MOON = new T.Vector3(-.34, .40, -.85).normalize();
 // Hoehennebel mit Mondstreuung in allen Materialien
@@ -55,7 +56,7 @@ export function skyMesh() {
 export const LV = {};
 export async function loadAll(onp, low) {
   LV.low = low;
-  const B = 'assets/', L = new T.LoadingManager(), gl = new GLTFLoader(L), tl = new T.TextureLoader(L), files = ['castle', 'hero', 'ghoul', 'knight', 'wraith', 'boss', 'under', 'diver', 'stoker', 'founder', 'tower', 'cog', 'garg', 'warden', 'ringer', 'kraehe', 'extra'], tot = Object.fromEntries(files.map(f => [f, window.__sizes[f + (low ? '_lo' : '')]])), got = {};
+  const L = new T.LoadingManager(), gl = new GLTFLoader(L), tl = new T.TextureLoader(L), files = ['castle', 'hero', 'ghoul', 'knight', 'wraith', 'boss', 'under', 'diver', 'stoker', 'founder', 'tower', 'cog', 'garg', 'warden', 'ringer', 'kraehe', 'extra'], tot = Object.fromEntries(files.map(f => [f, window.__sizes[f + (low ? '_lo' : '')]])), got = {};
   const upd = () => onp(Math.min(.99, Object.values(got).reduce((a, b) => a + b, 0) / Object.values(tot).reduce((a, b) => a + b, 0)));
   // Wackelt die Leitung, wird jede Datei bis zu fuenfmal geholt, bevor das Spiel aufgibt
   const mal = async f => { for (let i = 0; ; i++) try { return await f(i); } catch (e) { if (i > 3) throw e; await new Promise(r => setTimeout(r, 500 * 2 ** i)); } }, js = f => mal(() => fetch(B + f).then(r => { if (!r.ok) throw Error(f + ' ' + r.status); return r.json(); }));
