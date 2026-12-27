@@ -1,0 +1,64 @@
+# Sprungwege: fuenf kleine Verstecke in den bestehenden Gebieten. Bauhelfer und Backen kommen aus level2.py
+import json as _j
+_s=open('/home/claude/game/blend/level2.py').read(); _pre=_s[:_s.index('# ---------- Schachtgrund')]; _post=_s[_s.index('# ===================== Blender'):]
+exec(_pre)
+Z.clear(); COL.clear(); CYL.clear(); FLO.clear(); LIT.clear(); FLAME.clear(); random.seed(77) if 'random' in globals() else None
+ORT=[(-11.5,1,14),(10,7,-122),(-8.75,-23,-326.6),(8,40,-466),(8,40,-507)]
+FREMD=[]
+for f in('level','under','tower'):
+    for l in _j.load(open('/home/claude/game/site/assets/%s.json'%f))['lights']:
+        if any((l[0]-o[0])**2+(l[1]-o[1])**2+(l[2]-o[2])**2<15**2 for o in ORT): FREMD.append((l[0],l[1],l[2],l[3],tuple(l[4:7]),.12))
+def huelle(x0,y0,z0,x1,y1,z1):   # Schattenhuelle nur fuers Backen
+    global zone; a=zone; zone='occl'; t=.3
+    for q in((x0-t,y0,z0,x0,y1,z1),(x1,y0,z0,x1+t,y1,z1),(x0,y0,z0-t,x1,y1,z0),(x0,y0,z1,x1,y1,z1+t),(x0,y1,z0,x1,y1+t,z1),(x0,y0-t,z0,x1,y0,z1)): box('stone',*q,c=False)
+    zone=a
+def kante(x0,y0,z0,x1,y1,z1): COL.append([round(float(v),3) for v in(min(x0,x1),y0,min(z0,z1),max(x0,x1),y1,max(z0,z1))]+[1])
+def stufe(x0,z0,x1,z1,y0,y1,mat='stone',deck=.12):   # Block, auf den man springen kann
+    box(mat,x0,y0,z0,x1,y1-deck,z1,c=False,bev=.03); box('stone',x0-.07,y1-deck,z0-.07,x1+.07,y1,z1+.07,c=False,bev=.045); flo(x0-.05,z0-.05,x1+.05,z1+.05,y1); kante(x0,y0,z0,x1,y1,z1)
+def saeule(x,z,r,y,tief,mat='stone'):   # Pfeilerstumpf im Abgrund
+    lathe(mat,x,z,[(y-tief,r*.55),(y-tief*.5,r*.62),(y-1.5,r*.70),(y-1.0,r*.78),(y-.55,r*1.0),(y-.10,r*1.04),(y,r*1.0)],18,fold=(6,.05),sub=2,cap=False)
+    ground('floor',x-.01,z-.01,x+.01,z+.01,y-.01) if 0 else None; n=22; V=[(x,y,z)]+[(x+r*.99*math.sin(a),y,z+r*.99*math.cos(a)) for a in np.linspace(0,2*math.pi,n+1)[:-1]]; G().add(V,[(0,1+i,1+(i+1)%n) for i in range(n)],'stone',smooth=False); FLO.append(['c',x,z,round(r+.06,2),y])
+# ---------- Gruft auf dem Gottesacker: Grabstufe, Grabstufe, Dach
+zone='grave'
+stufe(-9.9,14.9,-8.4,16.5,0,.9); stufe(-12.0,14.95,-10.5,16.5,0,1.8)
+box('wall',-14.1,0,10.6,-10.2,2.45,14.6,c=False,st=1.3); box('stone',-14.35,2.45,10.35,-9.95,2.7,14.85,c=False,bev=.07); flo(-14.3,10.4,-10.0,14.8,2.7); kante(-14.1,0,10.6,-10.2,2.7,14.6)
+for x in(-14.1,-10.2):
+    for z in(10.6,14.6): box('stone',x-.2,0,z-.2,x+.2,2.5,z+.2,c=False,bev=.05)
+    pinn(x,2.7,10.62,.62)
+box('stone',-10.24,0,11.9,-10.06,2.1,13.3,c=False,bev=.03); box('black',-10.10,.05,12.15,-10.03,1.9,13.05,c=False)
+bellat(-9.98,2.28,12.6,.34); candles(-13.6,2.7,12.6,8,55,.3); candles(-8.9,.9,16.1,4,24,.18); candles(-11.0,1.8,16.2,4,24,.18); skull(-13.5,2.7,11.4,.7,1.1); vine(-12.2,0,14.72,0,1,2.5,3)
+light(-12.4,4.6,12.6,45,(1,.6,.3),.3)
+# ---------- Kathedrale: Sarkophage an der Ostwand, darueber eine Empore am Fenster
+zone='nave'; Y=5.
+for z0,z1,h,x in((-130.3,-128.5,.9,9.4),(-127.4,-125.7,1.8,9.6),(-124.7,-123.1,2.7,9.8)): stufe(x,z0,10.98,z1,Y,Y+h); candles(10.7,Y+h,(z0+z1)/2+.5,3,18,.14)
+box('stone',9.2,Y+3.32,-122.3,10.98,Y+3.6,-115.4,c=False,bev=.06); flo(9.15,-122.35,10.98,-115.35,Y+3.6); kante(9.2,Y+3.3,-122.3,10.98,Y+3.6,-115.4)
+for z in(-121.6,-118.85,-116.1): tub('stone',[(10.95,Y+1.7,z),(10.5,Y+2.3,z),(9.9,Y+2.9,z),(9.35,Y+3.35,z)],[.24,.21,.19,.17],7); ball(G(),(10.95,Y+1.65,z),.27,'stone',None,9,6)
+for k in range(9): z=-121.9+k*.78; lathe('stone',9.34,z,[(Y+3.6,.07),(Y+3.72,.05),(Y+3.9,.09),(Y+4.1,.05),(Y+4.22,.07)],8) if k>1 else None
+box('stone',9.24,Y+4.22,-120.6,9.44,Y+4.34,-115.4,c=False,bev=.03); COL.append([9.2,Y+3.6,-120.6,9.45,Y+4.7,-115.4]); COL.append([9.2,Y+3.6,-115.5,11,Y+4.7,-115.3])
+candelabra(10.5,Y+3.6,-116.2,75); CYL.pop() if CYL and abs(CYL[-1][0]-10.5)<.01 else None; light(10.2,Y+5.2,-118.5,40,(1,.6,.3),.3); huelle(-11,-2,-151,11.02,26,-96)
+# ---------- Giesserei: Insel in der Lava
+zone='forge'; K=-23.
+saeule(-8.75,-326.6,.98,K+.22,3.2,'stone'); lathe('iron',-8.75,-326.6,[(K+.0,1.06),(K+.10,1.10),(K+.2,1.06)],18,cap=False); candles(-9.35,K+.22,-326.6,3,14,.16); huelle(-17.5,K-5,-356,17.5,K+12,-315)
+light(-8.75,K-.4,-324.6,60,(1,.32,.06),.6); light(-8.75,K-.4,-328.8,60,(1,.32,.06),.6)
+# ---------- Dachgrat: Pfeilerstuempfe hinaus zum Totentuermchen
+zone='spire'; H=40.
+saeule(5.2,-464.2,.98,H,30); saeule(8.0,-466.3,.98,H+.3,30); saeule(11.6,-466.7,1.95,H+.9,34); lathe('wall',11.6,-466.7,[(H-33,1.5),(H-1.2,1.5)],18,cap=False)
+for i in range(9):
+    a=math.radians(-60+i*37); a=a if i else a; x,z=11.6+1.72*math.sin(a+.9),-466.7+1.72*math.cos(a+.9)
+    if x<10.4: continue
+    box('stone',x-.17,H+.9,z-.17,x+.17,H+1.9+.25*(i%2),z+.17,c=False,bev=.04)
+for a in(20,75,130): t=math.radians(a); x,z=11.6+1.75*math.sin(t),-466.7+1.75*math.cos(t); CYL.append([round(x,2),round(z,2),.45,H,H+3])
+brazier(12.2,H+.9,-466.3,150); garg(13.4,H+.6,-466.7,1.57,.9); light(11.4,H+3.2,-466.7,60,(1,.6,.3),.3)
+# ---------- Uhrwerkhalle: ein liegendes Zahnrad ueber dem Schacht, dahinter eine Nische
+zone='clock'; n=16*4; P=[]
+for i in range(n): q=1.12*(1.10 if i%4 in(1,2) else .97); a=2*math.pi*i/n; P.append((q*math.sin(a),q*math.cos(a)))
+o=np.array((5.6,H,-506.7)); V=[o+(p[0],0,p[1]) for p in P]+[o+(p[0],-.24,p[1]) for p in P]+[o]; G().add(V,[(2*n,i,(i+1)%n) for i in range(n)]+[(i,n+i,n+(i+1)%n,(i+1)%n) for i in range(n)],'gold',smooth=False); FLO.append(['c',5.6,-506.7,1.2,H])
+for q in(.34,.80): tub('iron',[(5.6+q*math.sin(a),H+.012,-506.7+q*math.cos(a)) for a in np.linspace(0,2*math.pi,33)],.03,5,cap=False)
+tub('iron',[(5.6,H-.2,-506.7),(5.6,H-6,-506.7)],[.22,.30],10); lathe('iron',5.6,-506.7,[(H-.7,.24),(H-.5,.55),(H-.24,.6)],14,cap=False)
+box('wall',9.6,H-6,-509.3,12.0,H+.12,-505.0,c=False,st=2.0); box('stone',9.5,H+.12,-509.4,12.05,H+.3,-504.9,c=False,bev=.05); flo(9.5,-509.4,12.05,-504.9,H+.3)
+candles(11.6,H+.3,-508.8,7,45,.3); candles(11.6,H+.3,-505.5,5,30,.25); light(10.6,H+2.6,-507.2,60,(1,.6,.3),.3); huelle(-12.05,H-6.2,-522,12.05,H+15,-486)
+PROP={}
+_post=_post.replace('under.glb','extra.glb').replace('under.blend','extra.blend').replace('under.json','extra.json').replace('dict(bells=BELLS,','dict(').replace('in LIT:\n','in LIT+FREMD:\n',1)
+_post=_post.replace("sun.energy=.0;","sun.energy=1.5; sun.color=(.60,.72,1.); sun.angle=.03; _so=bpy.data.objects.new('s',sun); sc.collection.objects.link(_so); _so.rotation_euler=Vector(conv((.34,-.40,.85))).to_track_quat('-Z','Y').to_euler();")
+_post=_post.replace("for n,g in PROP.items(): mk('prop_'+n,g)","[bpy.data.objects.remove(o) for o in list(sc.objects) if o.name.startswith('occl_')]\nfor n,g in PROP.items(): mk('prop_'+n,g)")
+exec(_post)

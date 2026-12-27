@@ -53,15 +53,15 @@ export function skyMesh() {
 export const LV = {};
 export async function loadAll(onp, low) {
   LV.low = low;
-  const B = 'assets/', L = new T.LoadingManager(), gl = new GLTFLoader(L), tl = new T.TextureLoader(L), files = ['castle', 'hero', 'ghoul', 'knight', 'wraith', 'boss', 'under', 'diver', 'stoker', 'founder', 'tower', 'cog', 'garg', 'warden', 'ringer'], tot = Object.fromEntries(files.map(f => [f, window.__sizes[f + (low ? '_lo' : '')]])), got = {};
+  const B = 'assets/', L = new T.LoadingManager(), gl = new GLTFLoader(L), tl = new T.TextureLoader(L), files = ['castle', 'hero', 'ghoul', 'knight', 'wraith', 'boss', 'under', 'diver', 'stoker', 'founder', 'tower', 'cog', 'garg', 'warden', 'ringer', 'extra'], tot = Object.fromEntries(files.map(f => [f, window.__sizes[f + (low ? '_lo' : '')]])), got = {};
   const upd = () => onp(Math.min(.99, Object.values(got).reduce((a, b) => a + b, 0) / Object.values(tot).reduce((a, b) => a + b, 0)));
   // Wackelt die Leitung, wird jede Datei bis zu fuenfmal geholt, bevor das Spiel aufgibt
   const mal = async f => { for (let i = 0; ; i++) try { return await f(i); } catch (e) { if (i > 3) throw e; await new Promise(r => setTimeout(r, 500 * 2 ** i)); } }, js = f => mal(() => fetch(B + f).then(r => { if (!r.ok) throw Error(f + ' ' + r.status); return r.json(); }));
   const bin0 = async f => { const src = B + f + (low ? '_lo' : '') + '.glb'; let body = null; if (window.DecompressionStream) { const r = await fetch(src + '.gz').catch(() => null); if (r?.ok) body = r.body.pipeThrough(new DecompressionStream('gzip')); } if (!body) { const r = await fetch(src); if (!r.ok) throw Error(f + ' ' + r.status); body = r.body; } const rd = body.getReader(), P = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; P.push(value); n += value.length; got[f] = n; upd(); } const u = new Uint8Array(n); let o = 0; for (const p of P) { u.set(p, o); o += p.length; } return new Promise((y, z) => gl.parse(u.buffer, '', y, z)); };
   const bin = f => mal(() => bin0(f)), tex = (n, srgb) => mal(i => new Promise((y, z) => tl.load(B + n + '.jpg' + (i ? '?' + i : ''), t => { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = T.SRGBColorSpace; y(t); }, undefined, () => z(Error(n)))));
   const names = ['wall', 'floor', 'stone', 'rock', 'dirt', 'roof', 'wood'], X = {};
-  const [lvl, und, tow, ...M] = await Promise.all([js('level.json'), js('under.json'), js('tower.json'), ...files.map(bin), ...names.flatMap(n => [tex(n + '_c', 1).then(t => X[n + 'c'] = t), tex(n + '_n').then(t => X[n + 'n'] = t), tex(n + '_r').then(t => X[n + 'r'] = t)]), ...['fab_n', 'grunge', 'grunge_n'].map(n => tex(n).then(t => X[n] = t))]);
-  Object.assign(LV, lvl); for (const k of ['col', 'cyl', 'flo', 'flame', 'lights']) LV[k] = LV[k].concat(und[k], tow[k]); LV.bells = und.bells; LV.tex = X; LV.gltf = Object.fromEntries(files.map((f, i) => [f, M[i]])); return LV;
+  const [lvl, und, tow, ext, ...M] = await Promise.all([js('level.json'), js('under.json'), js('tower.json'), js('extra.json'), ...files.map(bin), ...names.flatMap(n => [tex(n + '_c', 1).then(t => X[n + 'c'] = t), tex(n + '_n').then(t => X[n + 'n'] = t), tex(n + '_r').then(t => X[n + 'r'] = t)]), ...['fab_n', 'grunge', 'grunge_n'].map(n => tex(n).then(t => X[n] = t))]);
+  Object.assign(LV, lvl); for (const k of ['col', 'cyl', 'flo', 'flame', 'lights']) LV[k] = LV[k].concat(und[k], tow[k], ext[k]); LV.bells = und.bells; LV.tex = X; LV.gltf = Object.fromEntries(files.map((f, i) => [f, M[i]])); return LV;
 }
 // Fluessiges Metall und dunkles Wasser: je ein kleiner eigener Shader
 const NOI = `float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}`, WV = `varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`;
@@ -94,7 +94,7 @@ ${NASS}`); }; return m; };
   const pl = (c, me, ro, o = {}) => bake(Mat({ color: new T.Color(...c), metalness: me, roughness: ro, normalMap: X.grunge_n, ...o }));
   const gt = glassTex(false), rt = glassTex(true), glow = (t, k) => new T.MeshBasicMaterial({ map: t, color: new T.Color(k, k, k), side: T.DoubleSide });
   const M = { wall: std('wall', { side: T.DoubleSide }), floor: std('floor'), stone: std('stone'), rock: std('rock', { flatShading: false }), dirt: std('dirt'), roof: std('roof', { side: T.DoubleSide }), wood: std('wood'), carpet: pl([.17, .014, .022], 0, 1, { normalMap: X.fab_n, map: X.grunge }), iron: pl([.045, .046, .052], .75, .55), gold: pl([.55, .35, .13], .9, .38, { emissive: new T.Color(.035, .02, .006) }), bronze: pl([.20, .135, .075], .85, .48, { emissive: new T.Color(.012, .010, .006) }), tin: pl([.50, .51, .54], .9, .33, { emissive: new T.Color(.02, .021, .026) }), wax: pl([.72, .62, .46], 0, .6, { emissive: new T.Color(.10, .045, .012) }), bark: pl([.055, .045, .04], 0, 1), black: new T.MeshBasicMaterial({ color: 0x010101 }), banner: bake(Mat({ map: bannerTex(), normalMap: X.fab_n, side: T.DoubleSide, roughness: 1 })), glass: glow(gt, 1.35), rose: glow(rt, 2.6), lit: new T.MeshBasicMaterial({ color: new T.Color(2.6, 1.15, .32) }), vine: pl([.05, .034, .028], 0, .95), leaf: pl([.045, .085, .038], 0, .75, { side: T.DoubleSide }), rose_: pl([.42, .012, .03], 0, .55, { emissive: new T.Color(.05, .001, .004) }), lava: LAVA, water: WATER, ember: GLUT };
-  W.mat = M; const plain = {}, g = LV.gltf.castle.scene; for (const o of [...LV.gltf.under.scene.children, ...LV.gltf.tower.scene.children]) g.add(o); const grp = new T.Group(); W.group = grp;
+  W.mat = M; const plain = {}, g = LV.gltf.castle.scene; for (const o of [...LV.gltf.under.scene.children, ...LV.gltf.tower.scene.children, ...LV.gltf.extra.scene.children]) g.add(o); const grp = new T.Group(); W.group = grp;
   [...g.children].forEach(o => {
     const nm = o.name; if (nm.startsWith('prop_')) { o.traverse(q => { if (q.isMesh) { const k = q.material.name; q.material = plain[k] ??= (() => { const b = M[k]; if (b.isMeshBasicMaterial || b.isShaderMaterial) return b; const c = b.clone(); c.onBeforeCompile = () => { }; if (LV.low && b.userData.me) bake(c, 1); c.emissive = new T.Color(.012, .012, .015).add(b.emissive); return c; })(); q.castShadow = q.receiveShadow = true; } }); W.props[nm.slice(5)] = o; return; }
     const k = nm.slice(nm.indexOf('_') + 1); o.userData = { zone: nm.split('_')[0], k }; o.material = M[k] ?? M.stone; o.castShadow = !['glass', 'rose', 'lit', 'black', 'carpet', 'dirt', 'wax', 'leaf', 'rose_', 'vine', 'gold', 'lava', 'water', 'fall'].includes(k) && !/^(crypt|forge|pit|spire|clock|belfry)_/.test(nm); o.receiveShadow = true; o.matrixAutoUpdate = false; o.updateMatrix(); grp.add(o);
@@ -183,9 +183,9 @@ export function floorAt(x, z, y) {
     if (q <= y + .75 && q > h) h = q;
   } return h;
 }
-export function collide(p, r, h = 1.7) {
+export function collide(p, r, h = 1.7, wahr = p.y) { // b[6]: Kante zum Aufspringen, dort zaehlt die wahre Fusshoehe
   const y0 = p.y + .5, y1 = p.y + h; const bx = b => {
-    if (b[4] < y0 || b[1] > y1 || p.x < b[0] - r || p.x > b[3] + r || p.z < b[2] - r || p.z > b[5] + r) return;
+    if (b[4] < (b[6] ? wahr + .5 : y0) || b[1] > (b[6] ? wahr + h : y1) || p.x < b[0] - r || p.x > b[3] + r || p.z < b[2] - r || p.z > b[5] + r) return;
     const cx = Math.max(b[0], Math.min(p.x, b[3])), cz = Math.max(b[2], Math.min(p.z, b[5])); let dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
     if (d > 1e-5) { if (d < r) { p.x = cx + dx / d * r; p.z = cz + dz / d * r; } } else { const a = [p.x - b[0], b[3] - p.x, p.z - b[2], b[5] - p.z], i = a.indexOf(Math.min(...a)); if (i === 0) p.x = b[0] - r; else if (i === 1) p.x = b[3] + r; else if (i === 2) p.z = b[2] - r; else p.z = b[5] + r; }
   };

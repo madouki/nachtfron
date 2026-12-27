@@ -48,7 +48,7 @@ ${LIN(k, this.kind)}if(dz>0.){float nz=texture2D(map,vMapUv*.7).r*.75+hh(floor(v
     const p = this.cur; a.reset(); a.setLoop(loop ? T.LoopRepeat : T.LoopOnce, Infinity); a.clampWhenFinished = true; a.timeScale = rate; a.time = at; a.enabled = true; a.setEffectiveWeight(1); a.play(); if (p && p !== a) a.crossFadeFrom(p, fade, false); else if (p === a) a.fadeIn(.03); this.cur = a; this.name = n;
   }
   move(dx, dz, dt, edge = false) {
-    const ox = this.pos.x, oz = this.pos.z; this.pos.x += dx; this.pos.z += dz; const hy = this.pos.y; if (this.jump) this.pos.y = Math.min(hy, this.jy); collide(this.pos, this.r); this.pos.y = hy; let f = floorAt(this.pos.x, this.pos.z, this.pos.y);
+    const ox = this.pos.x, oz = this.pos.z; this.pos.x += dx; this.pos.z += dz; const hy = this.pos.y; if (this.jump) this.pos.y = Math.min(hy, this.jy); collide(this.pos, this.r, 1.7, hy); this.pos.y = hy; let f = floorAt(this.pos.x, this.pos.z, this.pos.y);
     if (edge && f < this.pos.y - .8) { this.pos.x = ox; this.pos.z = oz; f = floorAt(ox, oz, this.pos.y); }
     if (this.vy > 0 || this.pos.y > f + .32 || (this.vy < 0 && this.pos.y > f + .02)) { this.vy -= 22 * dt; this.pos.y += this.vy * dt; if (this.vy <= 0 && this.pos.y <= f) { this.jump = 0; this.land = -this.vy; this.pos.y = f; this.vy = 0; } } else { this.pos.y += (f - this.pos.y) * Math.min(1, dt * 16); this.vy = 0; }
   }
