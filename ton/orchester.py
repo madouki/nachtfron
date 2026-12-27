@@ -100,6 +100,23 @@ def ton(f,d,ty,to,r):
 def rausch(d,f0,f1,q,ty,r):
     n=int((d+.1)*SR); t=np.arange(n)/SR; x=r.normal(size=(n,2)); fm=np.sqrt(f0*f1); y=tief(x,max(f0,f1)) if ty=='lowpass' else hoch(x,min(f0,f1)*.9) if ty=='highpass' else band(x,fm*(1-.42/q**.5),fm*(1+.75/q**.5),1)
     return y*(np.minimum(1,t/(d*.10+.001))*np.exp(-t*4.6/d))[:,None]
+# ---------------- Grosses Orchester: Hoerner, Tremolo, Becken, Beckenwirbel, grosse Trommel
+def horn(m,d,x,r):   # weich, schwillt an; x = Anteil des Anschwellens
+    f=hz(m); n=int((d+.45)*SR); t=np.arange(n)/SR; o=np.zeros((n,2)); sw=float(x or .4)
+    e=np.clip(t/(d*sw+.05),0,1)**1.3
+    for i in range(4):
+        c=r.uniform(-5,5)-22*np.exp(-t/.05)+np.sin(2*np.pi*(4.8*t+r.random()))*np.clip((t-.4)/.6,0,1)*4; ph=np.cumsum(f*2**(c/1200))/SR+r.random(); y=np.zeros(n); la=.35+.65*e
+        for j in range(1,int(min(18,5200/f))+1): y+=np.sin(2*np.pi*j*ph)*j**-.7*np.exp(-j*f/(260+1100*la))
+        o+=pan2(y,(i/1.5-1)*.55)
+    return o*(e*(1-np.clip((t-d)/.42,0,1)**1.5))[:,None]
+def tremolo(m,d,x,r):
+    y=streicher(m,max(d,.4),x or 6,r); t=np.arange(len(y))/SR; w=2*np.pi*np.cumsum(6.6+.5*np.sin(2*np.pi*.7*t+r.random()*6))/SR; return y*(.38+.62*np.abs(np.sin(w))**.7)[:,None]
+def becken(d,r):
+    n=int(3.6*SR); t=np.arange(n)/SR; o=np.zeros((n,2)); F=np.exp(r.uniform(np.log(320),np.log(11000),150))
+    for f in F: o+=pan2(np.sin(2*np.pi*f*t+r.random()*6.28)*np.exp(-t/(1.5*(900/f)**.35)),r.uniform(-.8,.8))*.14
+    return hoch((o+r.normal(size=(n,2))*np.exp(-t/.5)[:,None]*.5)*np.minimum(1,t/.004)[:,None],500)
+def beckenwirbel(d,r): x=becken(d,r)[:int(1.6*SR)]; n=int((d+.5)*SR); t=np.arange(n)/SR; y=hoch(r.normal(size=(n,2)),2600)+band(r.normal(size=(n,2)),900,3800)*.8; return y*(np.clip(t/d,0,1)**2.6*(1-np.clip((t-d)/.4,0,1)))[:,None]
+def grosse(m,r): n=int(2.6*SR); t=np.arange(n)/SR; ph=np.cumsum(36+34*np.exp(-t/.035))/SR; return pan2((np.sin(2*np.pi*ph)*np.exp(-t/.75)+tief(r.normal(size=n),700)*np.exp(-t/.016)*1.6+tief(r.normal(size=n),120)*np.exp(-t/.28)*5)*np.minimum(1,t/.002),0)
 cache={}
 def note(key,var):
     k=(key,var)
@@ -109,7 +126,9 @@ def note(key,var):
         i,m,d,x=g.group(1),int(g.group(2)),float(g.group(3) or 1),g.group(4); y={'p':lambda:orgel(m,d,x,r),'h':lambda:cembalo(m,d,x,r),'s':lambda:streicher(m,d,x,r),'c':lambda:chor(m,d,x,r),'b':lambda:blech(m,d,x,r),'pk':lambda:pauke(m,r),'gl':lambda:glas(m,r),'gk':lambda:glocke(m,r)}[i]()
     else:
         q=key.split('|')
-        if q[0]=='t':
+        if q[0][0] in 'wr' : y=(horn if q[0][0]=='w' else tremolo)(int(q[0][1:]),float(q[1]),q[2],r)
+        elif q[0] in('y','z','g'): y={'y':lambda:becken(1,r),'z':lambda:beckenwirbel(float(q[1]),r),'g':lambda:grosse(0,r)}[q[0]]()
+        elif q[0]=='t':
             f,d,ty,to=float(q[1]),float(q[2]),q[3],float(q[4])
             if ty=='sawtooth': y=blech(round(69+12*np.log2(f/440)),d*.92,'',r)
             elif to and f<130: y=trommel(f,to,d,r)
