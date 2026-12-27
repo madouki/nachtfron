@@ -3,7 +3,7 @@ import json as _j
 _s=open('/home/claude/game/blend/level2.py').read(); _pre=_s[:_s.index('# ---------- Schachtgrund')]; _post=_s[_s.index('# ===================== Blender'):]
 exec(_pre)
 Z.clear(); COL.clear(); CYL.clear(); FLO.clear(); LIT.clear(); FLAME.clear(); random.seed(77) if 'random' in globals() else None
-ORT=[(-11.5,1,14),(10,7,-122),(-8.75,-23,-326.6),(8,40,-466),(8,40,-507),(0,-18,-260),(-6,-18,-300),(6,-18,-300)]
+ORT=[(-11.5,1,14),(10,7,-122),(-8.75,-23,-326.6),(8,40,-466),(8,40,-507),(0,-18,-260),(-6,-18,-300),(6,-18,-300),(11,2,-43),(-10,8,-108),(-9,-18,-283.5),(16,-20,-328),(14,42,-461.5)]
 FREMD=[]
 for f in('level','under','tower'):
     for l in _j.load(open('/home/claude/game/site/assets/%s.json'%f))['lights']:
@@ -77,6 +77,33 @@ def nische(x,z,w,h,rei):
 for s in(1,-1):
     nische(s*4.0,-264.0,1.9,4.6,4); nische(s*6.0,-304.0,2.9,5.4,5); nische(s*9.9,-304.0,2.5,4.6,4)
     vine(s*7.95,B+.2,-303.96,0,1,5.2,4); vine(s*2.75,B+3.6,-263.96,0,1,3.2,3)
+# ---------- Fuenf Rabenhorste: nur mit der Schwinge zu erreichen (Stufe 2.5)
+def rabe(x,y,z,ang,s=1.):   # steinerner Rabe als Wegzeichen
+    q=Geo(); loft(q,[(-.30,0,.16,.05,.04),(-.12,0,.24,.10,.10),(.06,0,.33,.12,.13),(.18,0,.42,.08,.09),(.26,0,.47,.05,.05)],'stone',None,axis='z',n=9); ball(q,(0,.52,.27),(.075,.075,.09),'stone',None,8,6); loft(q,[(.33,0,.515,.03,.03),(.47,0,.49,.006,.008)],'stone',None,axis='z',n=6)
+    for e in(1,-1): loft(q,[(-.42,e*.07,.12,.02,.03),(-.05,e*.13,.33,.03,.10),(.12,e*.12,.40,.02,.05)],'stone',None,axis='z',n=6); tube(q,[(e*.05,.2,.03),(e*.05,0,.06)],[.016,.014],'stone',None,4)
+    c,n=math.cos(ang),math.sin(ang); G().add([(x+s*(p[0]*c+p[2]*n),y+s*p[1],z+s*(-p[0]*n+p[2]*c)) for p in q.v],q.f,'stone'); L=len(q.m); G().m[-L:]=q.m
+def horst(x0,z0,x1,z1,y,wx,wz,gr):   # Steinbalkon auf Konsolen, Wand liegt in Richtung (wx,wz)
+    box('stone',x0,y-.3,z0,x1,y,z1,c=False,bev=.06); box('stone',x0+.08,y-.42,z0+.08,x1-.08,y-.3,z1-.08,c=False,bev=.04); flo(x0,z0,x1,z1,y); kante(x0,y-.3,z0,x1,y,z1)
+    n=3
+    for i in range(n):
+        t=(i+.5)/n
+        if wx: z=z0+(z1-z0)*t; w=x1 if wx>0 else x0; v=x0 if wx>0 else x1; P=[(w,y-1.55,z),(w+(v-w)*.3,y-1.15,z),(w+(v-w)*.62,y-.72,z),(w+(v-w)*.86,y-.42,z)]
+        else: x=x0+(x1-x0)*t; w=z1 if wz>0 else z0; v=z0 if wz>0 else z1; P=[(x,y-1.55,w),(x,y-1.15,w+(v-w)*.3),(x,y-.72,w+(v-w)*.62),(x,y-.42,w+(v-w)*.86)]
+        tub('stone',P,[.19,.17,.15,.13],7); ball(G(),P[0],.21,'stone',None,8,6)
+zone='yard'
+horst(8.6,-44.6,12.4,-42.0,2.5,0,1,0); rabe(9.0,2.5,-44.2,math.pi*.9,1.25); rabe(12.0,2.5,-44.2,-math.pi*.92,1.25); candles(11.6,2.5,-42.7,7,60,.26); bellat(10.5,2.02,-44.3,.2); vine(10.4,0.1,-42.02,0,-1,5.0,5); light(10.5,4.2,-43.4,45,(1,.6,.3),.3)
+zone='nave'
+horst(-10.98,-106.2,-8.9,-102.8,Y+2.5,-1,0,0); horst(-10.98,-111.6,-8.9,-108.4,Y+4.9,-1,0,0); rabe(-9.2,Y+2.5,-103.1,2.2,1.2); rabe(-9.2,Y+4.9,-108.7,1.1,1.2); rabe(-9.2,Y+4.9,-111.3,2.2,1.2); candles(-10.5,Y+2.5,-105.8,5,34,.2); candles(-10.5,Y+4.9,-108.9,8,60,.3); light(-9.6,Y+6.6,-110,45,(1,.6,.3),.3)
+zone='crypt'
+lathe('stone',-9.0,-283.5,[(B-.2,1.2),(B+.3,1.15),(B+.5,.95),(B+1.5,.86),(B+2.1,.92),(B+2.34,1.18),(B+2.5,1.2)],18,fold=(8,.06),sub=2,cap=False); V=[(-9.0,B+2.5,-283.5)]+[(-9.0+1.19*math.sin(a),B+2.5,-283.5+1.19*math.cos(a)) for a in np.linspace(0,2*math.pi,23)[:-1]]; G().add(V,[(0,1+i,1+(i+1)%22) for i in range(22)],'stone',smooth=False); FLO.append(['c',-9.0,-283.5,1.2,B+2.5]); kante(-9.85,B,-284.35,-8.15,B+2.5,-282.65)
+rabe(-9.6,B+2.5,-283.9,.6,1.15); candles(-8.6,B+2.5,-284.2,5,36,.2); skull(-9.5,B+2.62,-282.9,.4,1.1)
+zone='forge'
+horst(14.9,-330.0,17.0,-326.2,K+2.5,1,0,0); rabe(15.2,K+2.5,-326.6,-1.9,1.25); rabe(15.2,K+2.5,-329.6,-1.2,1.25); candles(16.6,K+2.5,-329.4,6,44,.24); light(16,K+4.2,-328,45,(1,.55,.25),.3)
+zone='spire'
+saeule(14.6,-460.6,1.35,H+3.3,36); lathe('wall',14.6,-460.6,[(H-33,1.1),(H+2.4,1.1)],16,cap=False)
+for a in(0,70,140,215,290): t=math.radians(a); pinn(14.6+1.12*math.sin(t),H+3.3,-460.6+1.12*math.cos(t),.34) if a not in(215,) else None
+rabe(15.2,H+3.3,-460.0,2.6,1.3); candles(14.9,H+3.3,-461.2,5,40,.2); light(14.4,H+5.2,-460.6,40,(1,.6,.3),.3)
+zone='crypt'
 light(0,B+6.5,-256,170,(.42,.60,1.),1.2); light(0,B+6,-296,120,(.35,.62,.8),1.2); huelle(-7.02,B-.3,-264.02,7.02,B+9,-249.98); huelle(-12.02,B-.3,-304.02,12.02,B+9.5,-265.2)
 PROP={}
 _post=_post.replace('under.glb','extra.glb').replace('under.blend','extra.blend').replace('under.json','extra.json').replace('dict(bells=BELLS,','dict(').replace('in LIT:\n','in LIT+FREMD:\n',1)

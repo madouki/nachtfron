@@ -197,6 +197,7 @@ export function floorAt(x, z, y) {
 }
 export function collide(p, r, h = 1.7, wahr = p.y) { // b[6]: Kante zum Aufspringen, dort zaehlt die wahre Fusshoehe
   const y0 = p.y + .5, y1 = p.y + h; const bx = b => {
+    if (b[6] && wahr < b[1] - .02) return; // Vorspruenge lassen sich von unten durchspringen
     if (b[4] < (b[6] ? wahr + .5 : y0) || b[1] > (b[6] ? wahr + h : y1) || p.x < b[0] - r || p.x > b[3] + r || p.z < b[2] - r || p.z > b[5] + r) return;
     const cx = Math.max(b[0], Math.min(p.x, b[3])), cz = Math.max(b[2], Math.min(p.z, b[5])); let dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
     if (d > 1e-5) { if (d < r) { p.x = cx + dx / d * r; p.z = cz + dz / d * r; } } else { const a = [p.x - b[0], b[3] - p.x, p.z - b[2], b[5] - p.z], i = a.indexOf(Math.min(...a)); if (i === 0) p.x = b[0] - r; else if (i === 1) p.x = b[3] + r; else if (i === 2) p.z = b[2] - r; else p.z = b[5] + r; }
