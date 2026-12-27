@@ -3,7 +3,7 @@ import json as _j
 _s=open('/home/claude/game/blend/level2.py').read(); _pre=_s[:_s.index('# ---------- Schachtgrund')]; _post=_s[_s.index('# ===================== Blender'):]
 exec(_pre)
 Z.clear(); COL.clear(); CYL.clear(); FLO.clear(); LIT.clear(); FLAME.clear(); random.seed(77) if 'random' in globals() else None
-ORT=[(-11.5,1,14),(10,7,-122),(-8.75,-23,-326.6),(8,40,-466),(8,40,-507)]
+ORT=[(-11.5,1,14),(10,7,-122),(-8.75,-23,-326.6),(8,40,-466),(8,40,-507),(0,-18,-260),(-6,-18,-300),(6,-18,-300)]
 FREMD=[]
 for f in('level','under','tower'):
     for l in _j.load(open('/home/claude/game/site/assets/%s.json'%f))['lights']:
@@ -57,6 +57,27 @@ for q in(.34,.80): tub('iron',[(5.6+q*math.sin(a),H+.012,-506.7+q*math.cos(a)) f
 tub('iron',[(5.6,H-.2,-506.7),(5.6,H-6,-506.7)],[.22,.30],10); lathe('iron',5.6,-506.7,[(H-.7,.24),(H-.5,.55),(H-.24,.6)],14,cap=False)
 box('wall',9.6,H-6,-509.3,12.0,H+.12,-505.0,c=False,st=2.0); box('stone',9.5,H+.12,-509.4,12.05,H+.3,-504.9,c=False,bev=.05); flo(9.5,-509.4,12.05,-504.9,H+.3)
 candles(11.6,H+.3,-508.8,7,45,.3); candles(11.6,H+.3,-505.5,5,30,.25); light(10.6,H+2.6,-507.2,60,(1,.6,.3),.3); huelle(-12.05,H-6.2,-522,12.05,H+15,-486)
+# ---------- Schachtgrund und Beinhaus: Schaedelnischen mit Glocke an den kahlen Stirnwaenden
+zone='crypt'
+def nische(x,z,w,h,rei):
+    b=B; hw=w/2; sp=b+h*.62; ap=b+h
+    box('stone',x-hw-.28,b,z,x+hw+.28,b+.5,z+.62,c=False,bev=.05); COL.append([x-hw-.3,b,z-.1,x+hw+.3,b+h,z+.62])
+    for s in(1,-1): lathe('stone',x+s*hw,z+.27,[(b+.5,.21),(b+.62,.22),(b+.7,.13),(sp-.25,.12),(sp-.15,.15),(sp,.23),(sp+.1,.23)],12,sub=2,cap=False)
+    for o,r in((0,.13),(.2,.08)):
+        for s in(1,-1): tub('stone',[(x+s*(hw+o)*math.cos(t)**.9,sp+.08+(ap-sp+o)*math.sin(t)**.82,z+.25-o*.5) for t in np.linspace(0,1.57,11)],r,7)
+    ball(G(),(x,ap+.32,z+.2),.17,'stone',None,9,6)
+    for r in range(rei):
+        y=b+.5+r*.47; k=int((w-.35)/.27)
+        if r: box('stone',x-hw+.05,y-.09,z,x+hw-.05,y,z+.36,c=False,bev=.02)
+        for i in range(k):
+            if U(0,1)<.10: continue
+            if r==0 and abs(i-(k-1)/2)<1.6: continue
+            skull(x+(i-(k-1)/2)*.27+U(-.02,.02),y+.105,z+.2+U(-.03,.03),U(-.35,.35),1.1+U(-.1,.12))
+    candles(x,b+.5,z+.36,6,34,.22); bellat(x,ap-.28,z+.3,.40); chainv(x,z+.3,ap-.3,ap+.02,.03); light(x,b+h*.55,z+1.15,34,(1,.58,.28),.25)
+for s in(1,-1):
+    nische(s*4.0,-264.0,1.9,4.6,4); nische(s*6.0,-304.0,2.9,5.4,5); nische(s*9.9,-304.0,2.5,4.6,4)
+    vine(s*7.95,B+.2,-303.96,0,1,5.2,4); vine(s*2.75,B+3.6,-263.96,0,1,3.2,3)
+light(0,B+6.5,-256,170,(.42,.60,1.),1.2); light(0,B+6,-296,120,(.35,.62,.8),1.2); huelle(-7.02,B-.3,-264.02,7.02,B+9,-249.98); huelle(-12.02,B-.3,-304.02,12.02,B+9.5,-265.2)
 PROP={}
 _post=_post.replace('under.glb','extra.glb').replace('under.blend','extra.blend').replace('under.json','extra.json').replace('dict(bells=BELLS,','dict(').replace('in LIT:\n','in LIT+FREMD:\n',1)
 _post=_post.replace("sun.energy=.0;","sun.energy=1.5; sun.color=(.60,.72,1.); sun.angle=.03; _so=bpy.data.objects.new('s',sun); sc.collection.objects.link(_so); _so.rotation_euler=Vector(conv((.34,-.40,.85))).to_track_quat('-Z','Y').to_euler();")
