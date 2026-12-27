@@ -20,7 +20,7 @@ export class Actor {
       if (n.isBone) this.bones[n.name] = n; if (n.isMesh) {
         n.frustumCulled = false; n.castShadow = !LV.low; n.receiveShadow = !LV.low; const k = n.material.name; n.material = M[k] ??= this.mat(k, n.material);
       }
-    }); this.mix = new T.AnimationMixer(this.root); this.clips = {}; for (const a of g.animations) { if (kind === 'hero') a.tracks = a.tracks.filter(t => !/^(wA|wB|wC)\.|^weaponL\.(scale|position)/.test(t.name)); const c = this.mix.clipAction(a); this.clips[a.name] = c; }
+    }); this.mix = new T.AnimationMixer(this.root); this.clips = {}; for (const a of g.animations) { if (kind === 'hero') a.tracks = a.tracks.filter(t => !/^(wA|wB|wC|wD)\.|^weaponL\.(scale|position)/.test(t.name)); const c = this.mix.clipAction(a); this.clips[a.name] = c; }
     this.cape = [0, 1, 2, 3].map(() => ({ x: .12, z: 0, vx: 0, vz: 0 })); this.cur = null; this.ik = 0; this.ikT = o.ik ?? 0; this.grip = o.grip ?? .36; this.twist = 0; this.lyaw = 0;
   }
   mat(k, src) {
@@ -34,7 +34,7 @@ export class Actor {
 ${LIN(k, this.kind)}if(dz>0.){float nz=texture2D(map,vMapUv*.7).r*.75+hh(floor(vMapUv*90.))*.25;if(nz<dz)discard;}`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         vec3 Lp=normalize((viewMatrix*vec4(pd,0.)).xyz),Vv=normalize(vViewPosition);float nl=clamp((dot(normal,Lp)+.3)/1.3,0.,1.);float sp=pow(max(dot(normalize(Lp+Vv),normal),0.),mix(14.,46.,metalnessFactor));float rim=pow(clamp(1.-dot(normal,Vv),0.,1.),3.);
-        totalEmissiveRadiance+=diffuseColor.rgb*(1.-metalnessFactor*.72)*(pc*nl+pa*(1.4+normal.y))+pc*sp*mix(.05,1.2,metalnessFactor)*mix(vec3(1.),diffuseColor.rgb*2.2,metalnessFactor)+vec3(.10,.15,.25)*rim*.42*(.35+diffuseColor.rgb*2.)+el*(rim*1.3+.03)+vec3(1.,.55,.3)*fl;
+        totalEmissiveRadiance+=diffuseColor.rgb*(1.-metalnessFactor*.72)*(pc*nl+pa*(1.4+normal.y))+pc*sp*mix(.025,1.2,metalnessFactor)*mix(vec3(1.),diffuseColor.rgb*2.2,metalnessFactor)+vec3(.10,.15,.25)*rim*.42*(.35+diffuseColor.rgb*2.)+el*(rim*1.3+.03)+vec3(1.,.55,.3)*fl;
         if(dz>0.)totalEmissiveRadiance+=vec3(2.4,.7,.12)*smoothstep(.10,.0,texture2D(map,vMapUv*.7).r*.75+hh(floor(vMapUv*90.))*.25-dz);`);
     }; return m;
   }
@@ -42,7 +42,7 @@ ${LIN(k, this.kind)}if(dz>0.){float nz=texture2D(map,vMapUv*.7).r*.75+hh(floor(v
     const m = new T.MeshLambertMaterial({ map: LV.tex.grunge, side: T.DoubleSide }); m.customProgramCacheKey = () => 'low' + (this.kind === 'hero'); m.onBeforeCompile = s => { Object.assign(s.uniforms, this.U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 look;varying vec4 vLk;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLk=look;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vLk;uniform vec3 pd,pc,pa,el;uniform float fl,dz;').replace('#include <map_fragment>', '#include <map_fragment>\nif(dz>0.&&diffuseColor.r<dz)discard;diffuseColor.rgb*=vLk.rgb;' + (this.kind === 'hero' ? 'if(!gl_FrontFacing&&vLk.r<.03&&vLk.b>.03)diffuseColor.rgb=vec3(.21,.010,.022)*(diffuseColor.r*8.+.6);' : '')).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       vec3 Lp=normalize((viewMatrix*vec4(pd,0.)).xyz),Vv=normalize(vViewPosition);float nl=clamp((dot(normal,Lp)+.3)/1.3,0.,1.);float sp=pow(max(dot(normalize(Lp+Vv),normal),0.),mix(14.,40.,vLk.a));float rim=pow(clamp(1.-dot(normal,Vv),0.,1.),3.);
-      totalEmissiveRadiance+=diffuseColor.rgb*(1.-vLk.a*.55)*(pc*nl+pa*(1.4+normal.y))+pc*sp*mix(vec3(.05),diffuseColor.rgb*2.4,vLk.a)+vec3(.10,.15,.25)*rim*.42*(.35+diffuseColor.rgb*2.)+el*(rim*1.3+.03)+vec3(1.,.55,.3)*fl;if(dz>0.)totalEmissiveRadiance+=vec3(2.4,.7,.12)*step(.0,dz)*.35;`); }; return m;
+      totalEmissiveRadiance+=diffuseColor.rgb*(1.-vLk.a*.55)*(pc*nl+pa*(1.4+normal.y))+pc*sp*mix(vec3(.016),diffuseColor.rgb*2.4,vLk.a)+vec3(.10,.15,.25)*rim*.42*(.35+diffuseColor.rgb*2.)+el*(rim*1.3+.03)+vec3(1.,.55,.3)*fl;if(dz>0.)totalEmissiveRadiance+=vec3(2.4,.7,.12)*step(.0,dz)*.35;`); }; return m;
   }
   play(n, { fade = .12, rate = 1, loop = false, at = 0, force = false } = {}) {
     const a = this.clips[n]; if (!a) return; if (this.cur === a && !force) { a.timeScale = rate; return; }

@@ -98,6 +98,10 @@ def _(r,k): o=leg(leer(1.9),glas(midi(880),r)[:int(1.8*SR)],0,.8); leg(o,glas(mi
 def _(r,k): d=.95; o=leg(leer(1.1),luft(d,[(0,260),(.15,900),(1,300)],1.,[(0,0),(.08,1),(.4,.45),(1,0)],r,1.)); leg(o,koernung(.05,8,r,(2400,5200),.02),0,.5); leg(o,bums(115,48,.12,r,.6),0,.9); return leg(o,knister(.8,40,r),.05,.4)
 @K_('bruch',1,.18)
 def _(r,k): o=leg(leer(1.5),bums(120,42,.13,r,.8),0,1.); leg(o,luft(.7,[(0,900),(.3,400),(1,180)],1.1,[(0,1),(.3,.5),(1,0)],r,.8),0,1.); return leg(o,koernung(1.05,46,r,(420,2300),.014,lambda u:u**1.8,lambda q:1-q*.6),.02,.6)
+@K_('peits',3,.06)
+def _(r,k): d=.30; return luft(d,[(0,480),(.5,r.uniform(1900,2400)),(.8,3600),(1,1500)],.5,[(0,0),(.2,.3),(.62,1),(.78,.5),(1,0)],r)
+@K_('knall',3,.30,1.5)
+def _(r,k): o=leg(leer(.55),klick(.10,900,9500,.0045,r),0,1.6); leg(o,luft(.12,[(0,5200),(.3,1700),(1,500)],1.0,[(0,1),(.15,.45),(1,0)],r),0,.7); leg(o,bums(260,120,.018,r,.12),0,.35); return leg(o,turm(1174.7*r.uniform(.99,1.01),.5,r),.002,.13)
 # ---------------- Laeuterin
 @K_('step',4,.05)
 def _(r,k): o=leg(leer(.16),klick(.05,300,1500,.007,r),0,.55); leg(o,bums(150,95,.018,r,.1),0,.55); return leg(o,klick(.07,1400,5200,.012,r),.028+r.random()*.012,.16)
@@ -269,7 +273,7 @@ def lade(p): return np.frombuffer(subprocess.run(['ffmpeg','-loglevel','error','
 def alte():
     M=json.load(open(ALT+'ton.json')); x=lade(ALT+'fx.mp3'); o=(abs(x[:int(.35*SR)]).max(1).argmax())/SR-.1; return {n:[x[int((a+o)*SR):int((a+o+d)*SR)] for a,d in L] for n,L in M['fx'].items()}
 if __name__=='__main__':
-    A=alte(); assert not set(A)-set(K),set(A)-set(K); M=json.load(open(Z+'ton.json')); P=[np.zeros((int(SR*.4),2))]; P[0][int(SR*.1)]=.95; t=.4; F={}; t0=time.time()
+    A=alte(); A['peits']=[x*1.25 for x in A['swing']]; A['knall']=[x*1.1 for x in A['funke']]; assert not set(A)-set(K),set(A)-set(K); M=json.load(open(Z+'ton.json')); P=[np.zeros((int(SR*.4),2))]; P[0][int(SR*.1)]=.95; t=.4; F={}; t0=time.time()
     for n in A:
         fn,m,wet,TT,_=K[n]; F[n]=[]; ziel=np.mean([laut(x) for x in A[n]]); dmax=max(len(x) for x in A[n])/SR; EA=min(ein(x) for x in A[n])
         for k in range(m):
