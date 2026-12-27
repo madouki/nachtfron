@@ -77,7 +77,7 @@ def barbar():
         # Armschienen
         if S=='R': loft(g,[(ye-.075,x,0,.058,.060),(ye-.15,x,0,.052,.054),(yh+.035,x,0,.040,.042)],'steel','fore'+S,n=16,cap=False); [loft(g,[(v-.007,x,0,r,r+.002),(v+.007,x,0,r,r+.002)],'gold','fore'+S,n=16,sub=1,cap=False) for v,r in((ye-.075,.0615),(yh+.04,.0445))]
         else:
-            for k in range(6): v=ye-.075-.029*k; r=.056-.0032*k; tube(g,[(x+r*math.sin(t),v+.010*math.sin(t+k),r*1.03*math.cos(t)) for t in np.linspace(0,2*math.pi,13)],.0125,'cloth2' if k%2 else 'leather','fore'+S,5,False)
+            for k in range(6): v=ye-.075-.029*k; r=.056-.0032*k; tube(g,[(x+r*math.sin(t),v+.010*math.sin(t+k),r*1.03*math.cos(t)) for t in np.linspace(0,2*math.pi,13)],.0125,'red' if k%2 else 'leather','fore'+S,5,False)
         for v,r in((y-.095,.066),): loft(g,[(v-.009,x+s*.002,0,r-.004,r),(v+.009,x+s*.002,0,r,r+.004)],'gold','arm'+S,n=18,sub=1,cap=False) if S=='R' else None
     T=torsoW(h)
     # Guertel mit Glockenschliesse, Lederschurz aus Streifen, Lendentuch
