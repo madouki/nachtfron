@@ -223,7 +223,10 @@ export function lightAt(p, dir, col) { // Kerzenlicht fuer Figuren
 
 // ---------- Sichtbare Bereiche: was hinter Mauern liegt, wird gar nicht erst gezeichnet
 const INNER = { nave: ['klein', 'carpet', 'wood', 'wax', 'iron', 'glass', 'floor', 'banner', 'stone'], boss: ['klein', 'floor', 'gold', 'tin', 'wax', 'wood', 'glass', 'black', 'stone'] };
+// Abstand zur Kamera je Abschnitt: Nahes zuerst zeichnen, Verdecktes kostet dann nichts
+export function nahSort(W, cam) { const c = cam.position; for (const o of W.group.children) if (o.visible) { const b = o.geometry.boundingBox ?? (o.geometry.computeBoundingBox(), o.geometry.boundingBox), m = o.userData; const dx = Math.max(b.min.x - c.x, 0, c.x - b.max.x), dy = Math.max(b.min.y - c.y, 0, c.y - b.max.y), dz = Math.max(b.min.z - c.z, 0, c.z - b.max.z), mx = m.mx ??= (b.min.x + b.max.x) / 2, mz = m.mz ??= (b.min.z + b.max.z) / 2; o.nah = 1 + Math.sqrt(dx * dx + dy * dy + dz * dz) + Math.hypot(mx - c.x, mz - c.z) * .15; } }
 export function cull(W, cam, low) {
+  { const dk = cam.position.z < -153; if (W.dk !== dk) { W.dk = dk; for (const o of W.group.children) { o.userData.rs ??= o.receiveShadow; o.receiveShadow = !dk && o.userData.rs; } } } // Hinter der Kathedrale ist der Mond aus: keine Schatten abtasten
   const z = cam.position.z, y = cam.position.y, UN = { crypt: 1, forge: 1, pit: 1, spire: 1, clock: 1, belfry: 1 }, deep = z < -230, high = z < -410, inBoss = z < -152.5 && y > 3, inNave = z < -97 && !inBoss && y > 3, back = -Math.sin(cam.rotation.y);
   W.burg.visible = (high && (z > -486 || z < -521)) || (!deep && !inNave && !inBoss); W.burg.scale.setScalar(high ? 1.75 : 1.7); W.burg.position.set(high ? -10 : 70, high ? -2 : -38, z - (high ? 300 : 285));
   if (W.sky) W.sky.visible = !deep || high;

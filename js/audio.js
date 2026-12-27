@@ -2,9 +2,9 @@
 // Im Spiel werden sie nur noch abgespielt. So kostet Ton auf schwachen Rechnern fast nichts.
 const B = 'assets/ton/', SR = 24000; let A, aus, mus, mf, eff, vol = .8, M = null, mode = 'none', theme = 0, kampf = 0, drang = 0;
 const r = (a, b) => a + Math.random() * (b - a);
-let man = null; const verz = () => man ??= fetch(B + 'ton.json').then(q => { if (!q.ok) throw Error('ton'); return q.json(); }).then(q => M = q).catch(e => { man = null; throw e; });
+let man = null; const verz = () => man ??= fetch(B + 'ton.json', { cache: 'no-cache' }).then(q => { if (!q.ok) throw Error('ton'); return q.json(); }).then(q => M = q).catch(e => { man = null; throw e; });
 const roh = new Map(); // geladene Dateien (komprimiert), ausgepackt wird erst bei Bedarf
-const hol = n => { if (!roh.has(n)) roh.set(n, (async () => { for (let i = 0; ; i++) try { const q = await fetch(B + n + '.mp3'); if (!q.ok) throw Error(n + ' ' + q.status); return await q.arrayBuffer(); } catch (e) { if (i > 2) { roh.delete(n); throw e; } await new Promise(z => setTimeout(z, 700 * 2 ** i)); } })()); return roh.get(n); };
+const hol = n => { if (!roh.has(n)) roh.set(n, (async () => { for (let i = 0; ; i++) try { await verz(); const q = await fetch(B + n + '.mp3?v=' + (M.v ?? 0)); if (!q.ok) throw Error(n + ' ' + q.status); return await q.arrayBuffer(); } catch (e) { if (i > 2) { roh.delete(n); throw e; } await new Promise(z => setTimeout(z, 700 * 2 ** i)); } })()); return roh.get(n); };
 const puf = new Map(); // ausgepackte Stuecke, hoechstens neun zugleich
 const lade = n => { if (puf.has(n)) { const p = puf.get(n); puf.delete(n); puf.set(n, p); return p; } const p = hol(n).then(b => new OfflineAudioContext(2, 1, SR).decodeAudioData(b.slice(0))).catch(e => { puf.delete(n); throw e; }); puf.set(n, p); for (const k of puf.keys()) { if (puf.size <= 9) break; if (k === 'fx' || k.startsWith('bett') || spieler?.teile.some(t => t.n === k)) continue; puf.delete(k); } return p; };
 // Vor dem Start schon herunterladen, damit Titel, erstes Gebiet und Effekte sofort da sind

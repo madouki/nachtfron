@@ -58,4 +58,5 @@ with sync_playwright() as p:
         for k in range(5):
             q=dec(pg.evaluate("k=>a.bett(k)",k))[44100:44100*12].copy(); f=44100; w=np.linspace(0,1,f)[:,None]; q[:f]*=np.sqrt(w); q[-f:]*=np.sqrt(1-w); g=.7/abs(q).max(); mp3(q*g,f'bett{k}',48,24000); M['bett'][str(k)]=round(1/g,4)
     b.close()
+import time; M['v']=int(time.time())
 json.dump(M,open(Z+'ton.json','w'),separators=(',',':'),default=float)

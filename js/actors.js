@@ -14,7 +14,7 @@ function fuse(kind) {
 const LIN = (k, kind) => kind === 'hero' && k === 'cloth' ? 'if(!gl_FrontFacing)diffuseColor.rgb*=vec3(9.,.28,.5);' : '';
 export class Actor {
   constructor(kind, scene, o = {}) {
-    this.kind = kind; if (LV.low) fuse(kind); const g = LV.gltf[kind]; this.root = clone(g.scene); this.pos = new T.Vector3(); this.yaw = 0; this.r = o.r ?? .38; this.scale = o.scale ?? 1; this.root.scale.setScalar(this.scale); scene.add(this.root); this.bones = {}; this.vy = 0; this.speed = 0; this.flash = { value: 0 }; this.U = { pd: { value: new T.Vector3(0, 1, 0) }, pc: { value: new T.Color() }, pa: { value: new T.Color(.045, .058, .085) }, fl: this.flash, dz: { value: 0 } }; this.glow = [];
+    this.kind = kind; if (LV.low) fuse(kind); const g = LV.gltf[kind]; this.root = clone(g.scene); this.pos = new T.Vector3(); this.yaw = 0; this.r = o.r ?? .38; this.scale = o.scale ?? 1; this.root.scale.setScalar(this.scale); scene.add(this.root); this.bones = {}; this.vy = 0; this.speed = 0; this.flash = { value: 0 }; this.U = { pd: { value: new T.Vector3(0, 1, 0) }, pc: { value: new T.Color() }, pa: { value: new T.Color(.045, .058, .085) }, fl: this.flash, dz: { value: 0 }, el: { value: new T.Color(0, 0, 0) } }; this.glow = [];
     const M = {}; this.root.traverse(n => {
       if (n.isBone) this.bones[n.name] = n; if (n.isMesh) {
         n.frustumCulled = false; n.castShadow = !LV.low; n.receiveShadow = !LV.low; const k = n.material.name; n.material = M[k] ??= this.mat(k, n.material);
@@ -28,20 +28,20 @@ export class Actor {
     const me = ['steel', 'dark', 'gold'].includes(k), cl = ['cloth', 'cloth2', 'rag', 'red', 'black'].includes(k), m = new T.MeshStandardMaterial({ color: new T.Color(...(LOOK[k] ?? [.3, .3, .3])), metalness: me ? .88 : 0, roughness: me ? (k === 'gold' ? .36 : .42) : cl ? .92 : .7, map: X.grunge, normalMap: cl ? X.fab_n : X.grunge_n, side: cl ? T.DoubleSide : T.FrontSide, normalScale: new T.Vector2(cl ? .7 : .45, cl ? .7 : .45) });
     m.customProgramCacheKey = () => 'fig' + LIN(k, this.kind);
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, this.U); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 pd,pc,pa;uniform float fl,dz;float hh(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}')
+      Object.assign(s.uniforms, this.U); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 pd,pc,pa,el;uniform float fl,dz;float hh(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}')
         .replace('#include <map_fragment>', `#include <map_fragment>
 ${LIN(k, this.kind)}if(dz>0.){float nz=texture2D(map,vMapUv*.7).r*.75+hh(floor(vMapUv*90.))*.25;if(nz<dz)discard;}`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         vec3 Lp=normalize((viewMatrix*vec4(pd,0.)).xyz),Vv=normalize(vViewPosition);float nl=clamp((dot(normal,Lp)+.3)/1.3,0.,1.);float sp=pow(max(dot(normalize(Lp+Vv),normal),0.),mix(14.,46.,metalnessFactor));float rim=pow(clamp(1.-dot(normal,Vv),0.,1.),3.);
-        totalEmissiveRadiance+=diffuseColor.rgb*(1.-metalnessFactor*.72)*(pc*nl+pa*(1.4+normal.y))+pc*sp*mix(.05,1.2,metalnessFactor)*mix(vec3(1.),diffuseColor.rgb*2.2,metalnessFactor)+vec3(.10,.15,.25)*rim*.42*(.35+diffuseColor.rgb*2.)+vec3(1.,.55,.3)*fl;
+        totalEmissiveRadiance+=diffuseColor.rgb*(1.-metalnessFactor*.72)*(pc*nl+pa*(1.4+normal.y))+pc*sp*mix(.05,1.2,metalnessFactor)*mix(vec3(1.),diffuseColor.rgb*2.2,metalnessFactor)+vec3(.10,.15,.25)*rim*.42*(.35+diffuseColor.rgb*2.)+el*(rim*1.3+.03)+vec3(1.,.55,.3)*fl;
         if(dz>0.)totalEmissiveRadiance+=vec3(2.4,.7,.12)*smoothstep(.10,.0,texture2D(map,vMapUv*.7).r*.75+hh(floor(vMapUv*90.))*.25-dz);`);
     }; return m;
   }
   lowMat() {
     const m = new T.MeshLambertMaterial({ map: LV.tex.grunge, side: T.DoubleSide }); m.customProgramCacheKey = () => 'low' + (this.kind === 'hero'); m.onBeforeCompile = s => { Object.assign(s.uniforms, this.U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 look;varying vec4 vLk;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLk=look;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vLk;uniform vec3 pd,pc,pa;uniform float fl,dz;').replace('#include <map_fragment>', '#include <map_fragment>\nif(dz>0.&&diffuseColor.r<dz)discard;diffuseColor.rgb*=vLk.rgb;' + (this.kind === 'hero' ? 'if(!gl_FrontFacing&&vLk.r<.03&&vLk.b>.03)diffuseColor.rgb=vec3(.21,.010,.022)*(diffuseColor.r*8.+.6);' : '')).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vLk;uniform vec3 pd,pc,pa,el;uniform float fl,dz;').replace('#include <map_fragment>', '#include <map_fragment>\nif(dz>0.&&diffuseColor.r<dz)discard;diffuseColor.rgb*=vLk.rgb;' + (this.kind === 'hero' ? 'if(!gl_FrontFacing&&vLk.r<.03&&vLk.b>.03)diffuseColor.rgb=vec3(.21,.010,.022)*(diffuseColor.r*8.+.6);' : '')).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       vec3 Lp=normalize((viewMatrix*vec4(pd,0.)).xyz),Vv=normalize(vViewPosition);float nl=clamp((dot(normal,Lp)+.3)/1.3,0.,1.);float sp=pow(max(dot(normalize(Lp+Vv),normal),0.),mix(14.,40.,vLk.a));float rim=pow(clamp(1.-dot(normal,Vv),0.,1.),3.);
-      totalEmissiveRadiance+=diffuseColor.rgb*(1.-vLk.a*.55)*(pc*nl+pa*(1.4+normal.y))+pc*sp*mix(vec3(.05),diffuseColor.rgb*2.4,vLk.a)+vec3(.10,.15,.25)*rim*.42*(.35+diffuseColor.rgb*2.)+vec3(1.,.55,.3)*fl;if(dz>0.)totalEmissiveRadiance+=vec3(2.4,.7,.12)*step(.0,dz)*.35;`); }; return m;
+      totalEmissiveRadiance+=diffuseColor.rgb*(1.-vLk.a*.55)*(pc*nl+pa*(1.4+normal.y))+pc*sp*mix(vec3(.05),diffuseColor.rgb*2.4,vLk.a)+vec3(.10,.15,.25)*rim*.42*(.35+diffuseColor.rgb*2.)+el*(rim*1.3+.03)+vec3(1.,.55,.3)*fl;if(dz>0.)totalEmissiveRadiance+=vec3(2.4,.7,.12)*step(.0,dz)*.35;`); }; return m;
   }
   play(n, { fade = .12, rate = 1, loop = false, at = 0, force = false } = {}) {
     const a = this.clips[n]; if (!a) return; if (this.cur === a && !force) { a.timeScale = rate; return; }
