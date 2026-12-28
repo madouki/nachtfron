@@ -349,6 +349,9 @@ def hero_clips():
     zr=Z(P(W0,hips=(-4,-40,0),spine=(-8,-18,0),chest=(-10,-28,0),head=(6,78,0),loc=(0,-.13,-.12))); C['wcharge']=[(0,I),(.42,zr),(1.4,P(zr,loc=(0,-.17,-.14)))]; C['wheavy']=[(0,I),(.42,zr),(.53,W1),(.68,W1),(.80,P(W0,loc=(0,-.13,-.14),hips=(-6,-20,0))),(1.0,P(W0,loc=(0,-.10,-.10))),(1.3,I)]
     kr=[Z(P(G,hips=(2,10*math.sin(q),0),spine=(-4,0,0),chest=(-6,0,0),head=(0,10,0),armR=(-170+16*math.cos(q),0,-14+20*math.sin(q)),foreR=(-14,0,0),handR=(-20+14*math.cos(q),0,18*math.sin(q)),armL=(-10,0,64),foreL=(-30,0,0),thighL=(-30,0,8),shinL=(38,0,0),thighR=(-4,0,-8),shinR=(34,0,0),loc=(0,-.11,0))) for q in np.linspace(0,6*math.pi,19)]
     C['wspin']=[(0,I)]+[(.14+.05*k,q) for k,q in enumerate(kr)]+[(1.35,I)]
+    # Haengen an der Peitsche: rechter Arm gestreckt nach oben, Beine angezogen, dann nach vorn geworfen
+    H0=Z(P(G,hips=(16,0,0),spine=(-6,0,0),chest=(-10,6,0),head=(-12,0,0),armR=(-176,0,-10),foreR=(-8,0,0),handR=(-30,0,0),armL=(-20,0,48),foreL=(-46,0,0),thighL=(-26,0,4),shinL=(62,0,0),thighR=(8,0,-4),shinR=(70,0,0),footR=(20,0,0))); H1=Z(P(H0,hips=(-26,0,0),chest=(-4,-6,0),head=(6,0,0),armL=(26,0,56),foreL=(-24,0,0),thighL=(-58,0,4),shinL=(26,0,0),thighR=(-34,0,-4),shinR=(40,0,0)))
+    C['haken']=[(0,H0),(.30,H0),(.62,H1),(.95,H1)]
     C['hheavy']=[(0,I),(.42,up),(.56,d2),(.98,d2),(1.4,I)]; C['hcharge']=[(0,I),(.42,up),(1.4,P(up,loc=(0,-.06,-.05)))]; C['hart']=[(0,I),(.50,up),(.64,d2),(1.05,d2),(1.45,I)]
     return C
 def foe_clips(B,heavy=False,boss=False):

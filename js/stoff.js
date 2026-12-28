@@ -1,6 +1,7 @@
 // Umhang als echtes Stoffnetz und Glockenstrang als Schnur (Verlet: Punkte mit Traegheit, Abstaende werden nachgezogen)
 import * as T from 'three';
 const v = new T.Vector3(), q = new T.Quaternion(), e = new T.Euler(), m4 = new T.Matrix4();
+const GOLD = 1;
 const wechsel = (n, k) => { const o = []; for (let i = 0; i <= n * k; i++) { const a = Math.min(n - 1, Math.floor(i / k)), t = i / k - a, t2 = t * t, t3 = t2 * t, w = [.5 * (-t3 + 2 * t2 - t), .5 * (3 * t3 - 5 * t2 + 2), .5 * (-3 * t3 + 4 * t2 + t), .5 * (t3 - t2)], z = new Map(); [a - 1, a, a + 1, a + 2].forEach((j, c) => { j = Math.max(0, Math.min(n, j)); z.set(j, (z.get(j) || 0) + w[c]); }); o.push([...z]); } return o; }; // Zwischenpunkte auf runder Kurve
 export class Umhang {
   constructor(a, scene, low, br = 1) {
@@ -13,7 +14,7 @@ export class Umhang {
     // Sichtbares Netz: feiner als die Rechnung, mit eingelegten Falten und zerrissenem Saum
     const kc = low ? 3 : 4, kr = low ? 2 : 3; this.sc = wechsel(C - 1, kc); this.sr = wechsel(R - 1, kr); const X = this.sc.length, Y = this.sr.length; this.X = X; this.Y = Y; const g = new T.BufferGeometry(); this.pos = new Float32Array(X * Y * 3); this.nor = new Float32Array(X * Y * 3); const uv = [], idx = [], look = []; let z = 5; const zu = () => (z = z * 16807 % 2147483647) / 2147483647;
     this.falt = Array.from({ length: X }, (_, x) => Math.sin(x / (X - 1) * Math.PI * 11) * .5 + Math.sin(x / (X - 1) * Math.PI * 7 + 1) * .3); this.saum = Array.from({ length: X }, (_, x) => .05 * zu() + .09 * Math.max(0, Math.sin(x * 1.9)) * zu() + .10 * Math.abs(x / (X - 1) - .5));
-    for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { uv.push(x / X * 2.2, y / Y * 2.6); look.push(.026, .042, .052, 0); if (x && y) { const i = y * X + x; idx.push(i - X - 1, i - 1, i - X, i - X, i - 1, i); } }
+    for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { uv.push(x / X * 2.2, y / Y * 2.6); { const rand = Math.min(x, X - 1 - x) < 1 || y > Y - 3 && y < Y - 1; look.push(...(rand ? [.50, .30, .10, 1] : [.0295, .052, .074, 0])); } if (x && y) { const i = y * X + x; idx.push(i - X - 1, i - 1, i - X, i - X, i - 1, i); } }
     this.pa = new T.BufferAttribute(this.pos, 3); this.na = new T.BufferAttribute(this.nor, 3); g.setAttribute('position', this.pa); g.setAttribute('normal', this.na); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(uv), 2)); g.setAttribute('look', new T.BufferAttribute(new Float32Array(look), 4)); g.setIndex(idx);
     this.m = new T.Mesh(g, low ? a.mat('fused') : a.mat('cloth')); this.m.frustumCulled = false; this.m.castShadow = this.m.receiveShadow = !low; scene.add(this.m); this.tmp = new Float32Array(R * X * 3); this.K = Array.from({ length: 6 }, () => new Float32Array(4)); this.t = 0;
   }
@@ -63,14 +64,16 @@ export class Strang {
   }
   punkt(u, out) { const x = Math.min(this.N - 1.001, u * (this.N - 1)), i = Math.floor(x), t = x - i, p = this.p, j = i * 3; return out.set(p[j] + (p[j + 3] - p[j]) * t, p[j + 1] + (p[j + 4] - p[j + 1]) * t, p[j + 2] + (p[j + 5] - p[j + 2]) * t); }
   // art: 'r' von rechts, 'l' von links, 'o' von oben, 'k' Kreisen; s = 0..1 Verlauf des Hiebs, reich = Laenge
-  update(dt, boden, art, s, reich, frei = true) {
+  // ziel: Ring, an dem die Schnur haengt
+  update(dt, boden, art, s, reich, frei = true, ziel = null) {
     const { a, N, p, o } = this; this.m.visible = this.an && a.root.visible; if (!this.an) { this.neu = true; return; } const W = a.bones.weapon.matrixWorld; v.set(0, 0, .19).applyMatrix4(W); const hx = v.x, hy = v.y, hz = v.z; if (this.neu || Math.hypot(hx - p[0], hy - p[1], hz - p[2]) > 2) { for (let i = 0; i < N; i++) { p[i * 3] = hx; p[i * 3 + 1] = hy - i * .05; p[i * 3 + 2] = hz; } o.set(p); this.neu = false; this.len = 1.5; }
-    const ziel = art ? reich : 1.95, L = this.len += (ziel - this.len) * Math.min(1, dt * (art ? 22 : 5)), seg = L / (N - 1); this.weg += ((art ? 1 : 0) - this.weg) * Math.min(1, dt * (art ? 26 : 14)); const n = Math.max(1, Math.min(3, Math.round(dt * 60))), h = Math.min(dt, .06) / n;
+    const lz = art ? reich : 1.95, L = this.len += (lz - this.len) * Math.min(1, dt * (art ? 22 : 5)), seg = L / (N - 1); this.weg += ((art ? 1 : 0) - this.weg) * Math.min(1, dt * (art ? 26 : 14)); const n = Math.max(1, Math.min(3, Math.round(dt * 60))), h = Math.min(dt, .06) / n;
     for (let u = 0; u < n; u++) {
       const hv = h / (this.hv || h) * .985; this.hv = h; for (let i = 1; i < N; i++) { const j = i * 3; for (let c = 0; c < 3; c++) { let d = (p[j + c] - o[j + c]) * hv; const g = 22 * h; d = d > g ? g : d < -g ? -g : d; o[j + c] = p[j + c]; p[j + c] += d - (c === 1 ? 14 * h * h : 0); } }
       for (let it = 0; it < 15; it++) { p[0] = hx; p[1] = hy; p[2] = hz; for (let i = 1; i < N; i++) { const j = i * 3, k = j - 3, x = p[j] - p[k], y = p[j + 1] - p[k + 1], z = p[j + 2] - p[k + 2], d = Math.sqrt(x * x + y * y + z * z) || 1e-5, f = (d - seg) / d * (i === 1 ? 1 : .5); if (i > 1) { p[k] += x * f; p[k + 1] += y * f; p[k + 2] += z * f; } p[j] -= x * f; p[j + 1] -= y * f; p[j + 2] -= z * f; if (p[j + 1] < boden + .03) { p[j + 1] = boden + .03; o[j] += (p[j] - o[j]) * .22; o[j + 2] += (p[j + 2] - o[j + 2]) * .22; } } }
     }
-    if (art && this.weg > .05) { // Welle: jedes Glied folgt der Richtung des Griffs mit Verzug
+    if (art === 'h' && ziel) { const w = Math.min(1, s * 9), ha = Math.max(0, .5 - s * 2.2); for (let i = 1; i < N; i++) { const u = i / (N - 1), k = Math.max(0, Math.min(1, w * 1.6 - u * .6)), j = i * 3, b = Math.sin(u * Math.PI) * ha * Math.sin(u * 14 - s * 60); o[j] = p[j]; o[j + 1] = p[j + 1]; o[j + 2] = p[j + 2]; p[j] += (hx + (ziel.x - hx) * u + b * .5 - p[j]) * k; p[j + 1] += (hy + (ziel.y - hy) * u + b - p[j + 1]) * k; p[j + 2] += (hz + (ziel.z - hz) * u - p[j + 2]) * k; } }
+    else if (art && this.weg > .05) { // Welle: jedes Glied folgt der Richtung des Griffs mit Verzug
       let x = hx, y = hy, z = hz; const yaw = a.yaw, w = this.weg; for (let i = 1; i < N; i++) {
         const u = i / (N - 1); let th, el; if (art === 'k') { th = yaw + s * Math.PI * 2 - u * 1.5; el = .02 - u * .10 + (boden + 1.15 - hy) * .18; } else { const f = Math.max(0, Math.min(1, s * 2.1 - u * 1.1)), k = f * f * (3 - 2 * f), nach = Math.max(0, s - .8) * 1.4; if (art === 'o') { th = yaw + .05 * Math.sin(u * 9 - s * 14) * (1 - k); el = (1 - k) * (2.55 - u * .5) + k * -.10 - nach * .5; } else { const q = art === 'r' ? -1 : 1; th = yaw + q * (2.5 * (1 - k) - (.10 + nach) * k); el = .5 * (1 - k) * Math.sin(u * 3) - .055 * k + .05 * Math.sin(u * 7 - s * 12) * (1 - k); } }
         x += Math.sin(th) * Math.cos(el) * seg; y += Math.sin(el) * seg; z += Math.cos(th) * Math.cos(el) * seg; if (y < boden + .04) y = boden + .04; const j = i * 3; o[j] = p[j]; o[j + 1] = p[j + 1]; o[j + 2] = p[j + 2]; p[j] += (x - p[j]) * w; p[j + 1] += (y - p[j + 1]) * w; p[j + 2] += (z - p[j + 2]) * w; }
