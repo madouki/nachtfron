@@ -298,24 +298,25 @@ def _per(K,p):
 LAUF=dict(th=[(0,-33),(.10,-23),(.22,0),(.34,23),(.46,24),(.60,-4),(.74,-40),(.87,-50)],kn=[(0,20),(.10,40),(.22,32),(.34,17),(.46,50),(.60,96),(.74,90),(.87,50)],fu=[(0,4),(.10,-17),(.22,-31),(.34,6),(.46,26),(.60,16),(.74,2),(.87,-6)])
 SPRINT=dict(th=[(0,-40),(.09,-28),(.20,0),(.31,28),(.43,30),(.58,-6),(.72,-54),(.87,-64)],kn=[(0,26),(.09,44),(.20,34),(.31,16),(.43,56),(.58,116),(.72,108),(.87,58)],fu=[(0,10),(.09,-15),(.20,-30),(.31,14),(.43,32),(.58,20),(.72,4),(.87,-4)])
 GEHEN=dict(th=[(0,-24),(.14,-17),(.34,2),(.50,18),(.62,15),(.75,-10),(.88,-26)],kn=[(0,6),(.14,19),(.34,10),(.50,12),(.62,40),(.75,56),(.88,28)],fu=[(0,2),(.14,-3),(.34,-13),(.50,-22),(.62,8),(.75,6),(.88,-4)])
-def gang(B,X,n,frames,lean,bob,tief,dreh,roll,seit,armL,armR,ell,nick,lag=.05):
+def gang(B,X,n,frames,lean,bob,tief,dreh,roll,seit,armL,armR,ell,nick,lag=.05,hink=0,wank=0):
     K=[]
     for i in range(n+1):
         f=i/n; q=dict(B); w=2*math.pi*f; s,c=math.cos(w-.35),math.sin(w-.35) # s=1: linkes Bein vorn
-        for S,ph,v in(('L',f,1),('R',f+.5,-1)): q['thigh'+S]=(_per(X['th'],ph)-lean*.4,0,2.5*v); q['shin'+S]=(max(3,_per(X['kn'],ph)),0,0); q['foot'+S]=(_per(X['fu'],ph),0,0)
+        for S,ph,v in(('L',f,1),('R',f+.5+hink*.06,-1)): m=1-hink*.45 if S=='R' else 1; q['thigh'+S]=(_per(X['th'],ph)*m+hink*7*(S=='R')-lean*.4,0,(2.5+hink*3*(S=='R'))*v); q['shin'+S]=(max(3,_per(X['kn'],ph)*(1-hink*.4 if S=='R' else 1)),0,0); q['foot'+S]=(_per(X['fu'],ph)+hink*8*(S=='R'),-hink*14*(S=='R'),0)
         z=math.cos(2*w-1.45) # tiefster Punkt kurz nach dem Aufsetzen
         hy=-dreh*s; cs,ss=math.cos(w-.35-lag*6.28),math.sin(w-.35-lag*6.28); sy=dreh*.55*cs; cy=dreh*1.25*cs
-        q['hips']=(lean*.4+nick*.5*z,hy,roll*math.sin(w+.3)); b=B.get('spine',(0,0,0)); q['spine']=(b[0]+lean*.32-nick*.4*z,b[1]+sy,-roll*.7*math.sin(w+.1)); b=B.get('chest',(0,0,0)); q['chest']=(b[0]+lean*.28-nick*.6*z,b[1]+cy,-roll*.5*math.sin(w))
-        b=B.get('head',(0,0,0)); q['head']=(b[0]-lean*.5+nick*.7*z,b[1]-(hy+sy+cy)*.9,roll*.25*math.sin(w))
+        q['hips']=(lean*.4+nick*.5*z,hy,roll*math.sin(w+.3)+wank*math.sin(w)); b=B.get('spine',(0,0,0)); q['spine']=(b[0]+lean*.32-nick*.4*z,b[1]+sy,-roll*.7*math.sin(w+.1)+wank*.8*math.sin(w-.7)); b=B.get('chest',(0,0,0)); q['chest']=(b[0]+lean*.28-nick*.6*z,b[1]+cy,-roll*.5*math.sin(w))
+        b=B.get('head',(0,0,0)); q['head']=(b[0]-lean*.5+nick*.7*z,b[1]-(hy+sy+cy)*(.9 if not wank else .4),roll*.25*math.sin(w)-wank*1.3*math.sin(w-1.4))
         a=math.cos(w-.35-lag*9); b=B['armL']; q['armL']=(b[0]+armL*a,b[1],b[2]+3*z); b=B['foreL']; q['foreL']=(b[0]+ell*a,b[1],b[2]); b=B['armR']; q['armR']=(b[0]-armR*a,b[1]-4*a,b[2]-3*z); b=B['foreR']; q['foreR']=(b[0]-ell*.6*a+4*z,b[1],b[2]); b=B['handR']; q['handR']=(b[0]+armR*.45*a,b[1],b[2])
-        q['loc']=(seit*math.sin(w+.2),-tief-bob*z,0); K.append((frames/30*f,q))
+        L=B.get('loc',(0,-.03,0)); q['loc']=(seit*math.sin(w+.2),L[1]+.03-tief-bob*z-hink*.035*math.sin(w+.4),0); K.append((frames/30*f,q))
     return K
-def stehen(I,frames=108,n=18):
+def mal(X,t,k,f=1,off=0): return dict(th=[(p,v*t+off) for p,v in X['th']],kn=[(p,v*k) for p,v in X['kn']],fu=[(p,v*f) for p,v in X['fu']])
+def stehen(I,frames=108,n=18,m=1.):
     # Atem und langsame Gewichtsverlagerung, jede Schicht ein wenig versetzt
     K=[]
     for i in range(n+1):
-        w=2*math.pi*i/n; a=lambda v,x=0,y=0,z=0:(v[0]+x,v[1]+y,v[2]+z); b=math.sin(2*w); b1=math.sin(2*w-.5); g=math.sin(w); g1=math.sin(w-.6); q=dict(I)
-        q['hips']=a(I['hips'],.4*b,1.6*g,1.1*g); q['spine']=a(I['spine'],1.0*b,-1.0*g,-1.0*g); q['chest']=a(I['chest'],2.4*b1,-2.2*g1,-.6*g); q['head']=a(I['head'],-1.8*b1,3.5*math.sin(w-1.1),.8*g1)
+        w=2*math.pi*i/n; a=lambda v,x=0,y=0,z=0:(v[0]+x,v[1]+y,v[2]+z); b=m*math.sin(2*w); b1=m*math.sin(2*w-.5); g=m*math.sin(w); g1=m*math.sin(w-.6); q=dict(I); I={**{k:(0,0,0) for k in('hips','spine','chest','head','footL','footR','thighL','thighR','shinL','shinR','loc')},**I}
+        q['hips']=a(I['hips'],.4*b,1.6*g,1.1*g); q['spine']=a(I['spine'],1.0*b,-1.0*g,-1.0*g); q['chest']=a(I['chest'],2.4*b1,-2.2*g1,-.6*g); q['head']=a(I['head'],-1.8*b1,3.5*m*math.sin(w-1.1),.8*g1)
         q['armR']=a(I['armR'],1.6*b1,0,-1.4*b1); q['foreR']=a(I['foreR'],-1.5*b1); q['armL']=a(I['armL'],1.8*b1,0,1.2*b1); q['foreL']=a(I['foreL'],-2.0*b1)
         d=.9*b; q['thighL']=a(I['thighL'],-d-.4*b,0,-1.1*g); q['shinL']=a(I['shinL'],2*d); q['footL']=a(I.get('footL',(0,0,0)),-d); q['thighR']=a(I['thighR'],-d-.4*b,0,-1.1*g); q['shinR']=a(I['shinR'],2*d); q['footR']=a(I['footR'],-d)
         L=I['loc']; q['loc']=(L[0]+.010*g,L[1]-.008-.005*b,L[2]); K.append((frames/30*i/n,q))
@@ -384,7 +385,16 @@ def hero_clips():
     C['haken']=[(0,H0),(.30,H0),(.62,H1),(.95,H1)]
     C['hheavy']=[(0,I),(.42,up),(.56,d2),(.98,d2),(1.4,I)]; C['hcharge']=[(0,I),(.42,up),(1.4,P(up,loc=(0,-.06,-.05)))]; C['hart']=[(0,I),(.50,up),(.64,d2),(1.05,d2),(1.45,I)]
     return C
-def foe_clips(B,heavy=False,boss=False):
+def foe_clips(B,heavy=False,boss=False,art=None):
+    art=art or('schreiten' if boss else 'stampfen' if heavy else 'gleiten' if B.get('loc',(0,0,0))[1]>.05 else 'torkeln')
+    if art=='torkeln': # Wiedergaenger: ein Bein schleppt nach, der Oberkoerper pendelt, die Arme greifen beim Rennen vor
+        wk=gang(B,mal(GEHEN,.9,1.1),20,34,4,.014,.05,7,3,.03,10,12,-5,2.5,.12,1.,5); rn=gang(P(B,armL=(-52,0,8),foreL=(-34,0,0),armR=(-44,0,-10),foreR=(-36,0,0),head=(-30,0,0)),mal(LAUF,.9,.85),20,20,20,.035,.08,11,4,.02,20,16,-14,4,.10,.55,6); idl=stehen(B,96,18,2.2)
+    elif art=='stampfen': # Gepanzerte: schwerer Tritt, breite Hueften, jeder Schritt geht durch den ganzen Koerper
+        wk=gang(B,mal(GEHEN,.95,.95),20,40,4,.024,.05,8,4.5,.03,12,7,-6,3.2,.07); rn=gang(P(B,armL=(-30,0,16)),mal(LAUF,.82,.72),20,24,15,.042,.075,11,5,.026,26,14,-14,4.5,.07); idl=stehen(B,108,18,1.3)
+    elif art=='gleiten': # Lichterfrauen: kaum Schritte, der Koerper wiegt wie im Wasser
+        X=mal(GEHEN,.30,.45,.6,9); wk=gang(B,X,20,46,5,.022,0,3,1.5,.02,6,5,-6,2,.14,0,2.5); rn=gang(B,mal(GEHEN,.35,.7,.8,14),20,34,17,.026,0,4,2,.02,9,8,-9,2.5,.14,0,3); idl=stehen(P(B,loc=(0,B['loc'][1]+.01,0)),108,18,2.4)
+    else: # Bosse schreiten: lange, ruhige Schritte, Brust voraus
+        wk=gang(B,mal(GEHEN,1.05,.95),20,40,3,.018,.045,9,2.4,.02,10,6,-6,2,.08); rn=gang(P(B,armL=(-34,0,26)),mal(LAUF,.85,.72),20,24,17,.034,.075,10,3,.016,22,12,-12,3,.07); idl=stehen(B,120,20,1.5)
     k=1.5 if heavy else 1.
     over=P(B,hips=(-6,-10,0),spine=(-10,-8,0),chest=(-12,-10,0),head=(8,14,0),armR=(-164,0,-14),foreR=(-46,0,0),handR=(30,0,0),armL=(-140 if heavy else -40,0,14),foreL=(-60,0,0),thighL=(-34,0,2),shinL=(40,0,0))
     slam=P(B,hips=(22,6,0),spine=(22,8,0),chest=(20,8,0),head=(-36,-10,0),armR=(-58,0,-6),foreR=(-12,0,0),handR=(62,0,0),armL=(-58 if heavy else 20,0,14),foreL=(-30,0,0),thighL=(-58,0,2),shinL=(56,0,0),thighR=(24,0,-4),shinR=(28,0,0),footR=(-34,0,0),loc=(0,-.22,.26))
@@ -399,7 +409,7 @@ def foe_clips(B,heavy=False,boss=False):
     cast=P(B,hips=(0,0,0),spine=(-8,0,0),chest=(-14,0,0),head=(4,0,0),armR=(-150,0,26),foreR=(-20,0,0),handR=(60,0,0),armL=(-150,0,-30),foreL=(-20,0,0),loc=(0,.02,0))
     rel=P(B,spine=(16,0,0),chest=(16,0,0),head=(-20,0,0),armR=(-86,0,-10),foreR=(-10,0,0),handR=(50,0,0),armL=(-86,0,12),foreL=(-8,0,0),loc=(0,-.05,.06))
     B2=P(B,chest=(B['chest'][0]+4,)+tuple(B['chest'][1:]),loc=(0,B['loc'][1]-.015,0))
-    C=dict(idle=[(0,B),(1.5,B2),(3,B)],walk=gait(B,24,34,16,.014,6,1.15*(1.15 if heavy else 1)),run=gait(B,42,72,34,.03,20,.68*(1.2 if heavy else 1)),
+    C=dict(idle=idl,walk=wk,run=rn,
      over=[(0,B),(.5*k,over),(.62*k,over),(.62*k+.14,slam),(.62*k+.5,slam),(.62*k+1.0,B)],sweep=[(0,B),(.46*k,wl),(.54*k,wl),(.54*k+.09,mid),(.54*k+.18,wr),(.54*k+.45,wr),(.54*k+.95,B)],
      combo=[(0,B),(.42*k,wl),(.42*k+.09,mid),(.42*k+.18,wr),(.42*k+.45,P(wr,loc=(0,-.09,.1))),(.42*k+.54,mid),(.42*k+.63,P(wl,loc=(0,-.12,.2))),(.42*k+1.0,over),(.42*k+1.14,slam),(.42*k+1.5,slam),(.42*k+2.0,B)],
      stab=[(0,B),(.55*k,pull),(.55*k+.12,stab),(.55*k+.42,stab),(.55*k+.9,B)],cast=[(0,B),(.7,cast),(1.1,cast),(1.25,rel),(1.6,rel),(2.0,B)],
