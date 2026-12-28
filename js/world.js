@@ -3,7 +3,9 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 export const B = 'assets/';
 // Spielfigur: Barbar oder Jaegerin, gleiche Knochen und Bewegungen
-export const FIGUR = (() => { try { return JSON.parse(localStorage.nachtfron_opt || '{}').fig === 'hero' ? 'hero' : 'barbar'; } catch { return 'barbar'; } })(); const FIG = f => f === 'hero' ? FIGUR : f;
+// Zuletzt gespielte Figur: steht im Spielstand, aeltere Staende richten sich nach der alten Einstellung
+export let FIGUR = (() => { try { const o = JSON.parse(localStorage.nachtfron_opt || '{}'), s = JSON.parse(localStorage['nachtfron_save' + (o.slot ? '_' + (o.slot + 1) : '')] || '{}'); return (s.fig ?? o.fig) === 'hero' ? 'hero' : 'barbar'; } catch { return 'barbar'; } })(); const figG = {};
+export const ladeFigur = f => figG[f] ??= LV.hole(f).catch(e => { delete figG[f]; throw e; }), setFigur = async f => { LV.gltf.hero = await ladeFigur(f); FIGUR = f; }; const FIG = f => f === 'hero' ? FIGUR : f;
 export const uTime = { value: 0 }, uFlash = { value: 0 }, fogU = { uFD: { value: .018 }, uFC: { value: new T.Color(.055, .075, .115) }, uFM: { value: new T.Color(.20, .27, .40) }, uFH: { value: .09 } };
 export const MOON = new T.Vector3(-.34, .40, -.85).normalize();
 // Hoehennebel mit Mondstreuung in allen Materialien
@@ -41,11 +43,20 @@ const bannerTex = () => canvas(256, 768, (g, w, h) => {
 export const softTex = () => canvas(256, 256, (g) => { for (let i = 0; i < 46; i++) { const a = R() * 6.28, r = R() * 62, x = 128 + r * Math.cos(a), y = 128 + r * Math.sin(a), s = 26 + R() * 40, q = g.createRadialGradient(x, y, 0, x, y, s); q.addColorStop(0, 'rgba(255,255,255,.075)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 256, 256); } });
 export const dotTex = () => canvas(64, 64, g => { const q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(.35, 'rgba(255,255,255,.42)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); });
 // Rauschgitter als Textur: ein Zugriff statt vier Sinus-Hashes je Oktave
+// Fuenf Rauschlagen einmal vorgerechnet und kachelbar: der Himmel liest pro Pixel statt 25 nur noch wenige Werte
+const wolkT = () => { const N = 512, G = 16, H = new Float32Array(65536), out = new Uint16Array(N * N), sum = new Float32Array(N * N); for (let i = 0; i < 65536; i++) { const v = Math.sin((i & 255) * 127.1 + (i >> 8) * 311.7) * 43758.5453; H[i] = v - Math.floor(v); }
+  for (let o = 0, a = .5, g = G; o < 5; o++, a *= .5, g *= 2) for (let y = 0; y < N; y++) { const fy = y / N * g, iy = fy | 0, ty = fy - iy, wy = ty * ty * (3 - 2 * ty), y0 = (iy + o * 37 & 255) << 8, y1 = ((iy + 1) % g + o * 37 & 255) << 8; for (let x = 0; x < N; x++) { const fx = x / N * g, ix = fx | 0, tx = fx - ix, wx = tx * tx * (3 - 2 * tx), x0 = ix + o * 61 & 255, x1 = (ix + 1) % g + o * 61 & 255, p = H[y0 + x0], q = H[y0 + x1], u = H[y1 + x0], v = H[y1 + x1]; sum[y * N + x] += a * (p + (q - p) * wx + (u + (v - u) * wx - p - (q - p) * wx) * wy); } }
+  for (let i = 0; i < N * N; i++) out[i] = T.DataUtils.toHalfFloat(sum[i]); const t = new T.DataTexture(out, N, N, T.RedFormat, T.HalfFloatType); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t; };
 const rauschT = () => { const N = 256, a = new Uint16Array(N * N), h = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); }; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) a[y * N + x] = T.DataUtils.toHalfFloat(h(x, y)); const t = new T.DataTexture(a, N, N, T.RedFormat, T.HalfFloatType); t.wrapS = t.wrapT = T.RepeatWrapping; t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t; };
 export function skyMesh() {
   return new T.Mesh(new T.SphereGeometry(420, 40, 24), new T.ShaderMaterial({
-    side: T.BackSide, depthWrite: false, fog: false, uniforms: { t: uTime, m: { value: MOON }, fl: uFlash, tg: uTag, rn: { value: rauschT() } }, vertexShader: `varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position.z=gl_Position.w*.99999;}`,
-    fragmentShader: `varying vec3 d;uniform float t,fl,tg;uniform vec3 m;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}uniform sampler2D rn;float n(vec2 p){vec2 i=floor(p),f=p-i;return texture2D(rn,(i+f*f*(3.-2.*f)+.5)/256.).r;}float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+7.;a*=.5;}return s;}
+    side: T.BackSide, depthWrite: false, fog: false, uniforms: { t: uTime, m: { value: MOON }, fl: uFlash, tg: uTag, rn: { value: LV.low ? wolkT() : rauschT() } }, vertexShader: `varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position.z=gl_Position.w*.99999;}`,
+    defines: LV.low ? { LEICHT: 1 } : {}, fragmentShader: `varying vec3 d;uniform float t,fl,tg;uniform vec3 m;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}uniform sampler2D rn;
+#ifdef LEICHT
+float fb(vec2 p){return texture2D(rn,p*.0625).r;}
+#else
+float n(vec2 p){vec2 i=floor(p),f=p-i;return texture2D(rn,(i+f*f*(3.-2.*f)+.5)/256.).r;}float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+7.;a*=.5;}return s;}
+#endif
     void main(){vec3 v=normalize(d);float md=dot(v,m);vec3 c=mix(vec3(.030,.044,.075),vec3(.008,.012,.030),smoothstep(-.05,.6,v.y));c+=vec3(.24,.12,.23)*pow(max(md,0.),6.)*.5;c+=vec3(.10,.012,.026)*exp(-abs(v.y-.05)*7.)*(.35+max(md,0.));
     float den=0.;if(v.y>-.10){vec2 q=v.xz/(abs(v.y)+.16);float cl=fb(q*1.25+vec2(41.3+t*.012,17.8+t*.004)),c2=fb(q*2.6-vec2(t*.02,0.)+cl);den=smoothstep(.39,.72,cl*.75+c2*.35);}
     float st=v.y<.05?0.:step(.9972,h(floor(v.xy*vec2(260.,260.)+v.z*90.)))*smoothstep(.05,.4,v.y);c+=st*.5*(1.-den);
@@ -59,15 +70,15 @@ export const LV = {};
 export async function loadAll(onp, low) {
   LV.low = low;
   const L = new T.LoadingManager(), gl = new GLTFLoader(L), tl = new T.TextureLoader(L), files = ['castle', 'hero', 'ghoul', 'knight', 'wraith', 'boss', 'under', 'diver', 'stoker', 'founder', 'tower', 'cog', 'garg', 'warden', 'ringer', 'kraehe', 'extra'], tot = Object.fromEntries(files.map(f => [f, window.__sizes[FIG(f) + (low ? '_lo' : '')]])), got = {};
-  const upd = () => onp(Math.min(.99, Object.values(got).reduce((a, b) => a + b, 0) / Object.values(tot).reduce((a, b) => a + b, 0)));
+  const upd = () => LV.gltf || onp(Math.min(.99, Object.values(got).reduce((a, b) => a + b, 0) / Object.values(tot).reduce((a, b) => a + b, 0)));
   // Wackelt die Leitung, wird jede Datei bis zu fuenfmal geholt, bevor das Spiel aufgibt
   const mal = async f => { for (let i = 0; ; i++) try { return await f(i); } catch (e) { if (i > 3) throw e; await new Promise(r => setTimeout(r, 500 * 2 ** i)); } }, js = f => mal(() => fetch(B + f).then(r => { if (!r.ok) throw Error(f + ' ' + r.status); return r.json(); }));
-  const bin0 = async f => { const src = B + FIG(f) + (low ? '_lo' : '') + '.glb'; let body = null; if (window.DecompressionStream) { const r = await fetch(src + '.gz').catch(() => null); if (r?.ok) body = r.body.pipeThrough(new DecompressionStream('gzip')); } if (!body) { const r = await fetch(src); if (!r.ok) throw Error(f + ' ' + r.status); body = r.body; } const rd = body.getReader(), P = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; P.push(value); n += value.length; got[f] = n; upd(); } const u = new Uint8Array(n); let o = 0; for (const p of P) { u.set(p, o); o += p.length; } return new Promise((y, z) => gl.parse(u.buffer, '', y, z)); };
-  const bin = f => mal(() => bin0(f)), tex = (n, srgb) => mal(i => new Promise((y, z) => tl.load(B + n + '.jpg' + (i ? '?' + i : ''), t => { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = T.SRGBColorSpace; y(t); }, undefined, () => z(Error(n)))));
+  const bin0 = async (f, d = FIG(f)) => { const src = B + d + (low ? '_lo' : '') + '.glb'; let body = null; if (window.DecompressionStream) { const r = await fetch(src + '.gz').catch(() => null); if (r?.ok) body = r.body.pipeThrough(new DecompressionStream('gzip')); } if (!body) { const r = await fetch(src); if (!r.ok) throw Error(f + ' ' + r.status); body = r.body; } const rd = body.getReader(), P = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; P.push(value); n += value.length; got[f] = n; upd(); } const u = new Uint8Array(n); let o = 0; for (const p of P) { u.set(p, o); o += p.length; } return new Promise((y, z) => gl.parse(u.buffer, '', y, z)); };
+  LV.hole = d => mal(() => bin0('hero', d)); const bin = f => mal(() => bin0(f)), tex = (n, srgb) => mal(i => new Promise((y, z) => tl.load(B + n + '.jpg' + (i ? '?' + i : ''), t => { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = T.SRGBColorSpace; y(t); }, undefined, () => z(Error(n)))));
   const names = ['wall', 'floor', 'stone', 'rock', 'dirt', 'roof', 'wood'], X = {};
   if (low) js('sicht.json').then(q => LV.sicht = q).catch(() => { });
   const [lvl, und, tow, ext, ...M] = await Promise.all([js('level.json'), js('under.json'), js('tower.json'), js('extra.json'), ...files.map(bin), ...names.flatMap(n => [tex(n + '_c', 1).then(t => X[n + 'c'] = t), tex(n + '_n').then(t => X[n + 'n'] = t), tex(n + '_r').then(t => X[n + 'r'] = t)]), ...['fab_n', 'grunge', 'grunge_n'].map(n => tex(n).then(t => X[n] = t))]);
-  Object.assign(LV, lvl); for (const k of ['col', 'cyl', 'flo', 'flame', 'lights']) LV[k] = LV[k].concat(und[k], tow[k], ext[k]); LV.bells = und.bells; LV.tex = X; LV.gltf = Object.fromEntries(files.map((f, i) => [f, M[i]])); return LV;
+  Object.assign(LV, lvl); for (const k of ['col', 'cyl', 'flo', 'flame', 'lights']) LV[k] = LV[k].concat(und[k], tow[k], ext[k]); LV.bells = und.bells; LV.tex = X; LV.gltf = Object.fromEntries(files.map((f, i) => [f, M[i]])); figG[FIGUR] = Promise.resolve(LV.gltf.hero); return LV;
 }
 // Fluessiges Metall und dunkles Wasser: je ein kleiner eigener Shader
 const NOI = `float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}`, WV = `varying vec3 w;void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`;

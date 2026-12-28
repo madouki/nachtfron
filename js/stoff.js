@@ -4,6 +4,7 @@ const v = new T.Vector3(), q = new T.Quaternion(), e = new T.Euler(), m4 = new T
 const GOLD = 1;
 const wechsel = (n, k) => { const o = []; for (let i = 0; i <= n * k; i++) { const a = Math.min(n - 1, Math.floor(i / k)), t = i / k - a, t2 = t * t, t3 = t2 * t, w = [.5 * (-t3 + 2 * t2 - t), .5 * (3 * t3 - 5 * t2 + 2), .5 * (-3 * t3 + 4 * t2 + t), .5 * (t3 - t2)], z = new Map(); [a - 1, a, a + 1, a + 2].forEach((j, c) => { j = Math.max(0, Math.min(n, j)); z.set(j, (z.get(j) || 0) + w[c]); }); o.push([...z]); } return o; }; // Zwischenpunkte auf runder Kurve
 export class Umhang {
+  fort() { this.m.parent?.remove(this.m); this.m.geometry.dispose(); }
   constructor(a, scene, low, br = 1) {
     this.a = a; this.br = br > 1 ? 1.24 : 1; this.C = 9; this.R = 12; const { C, R } = this, N = C * R; this.p = new Float32Array(N * 3); this.o = new Float32Array(N * 3); this.w = new Float32Array(3); this.ak = new Float32Array(C * 3); this.aa = new Float32Array(C * 3); this.neu = true; this.boe = 0; this.wind = 1;
     // Ansatz an den Schultern (Brustknochen) und Schnitt: oben schmal, unten weit
@@ -55,6 +56,7 @@ export class Umhang {
 }
 // Glockenstrang: beim Hieb laeuft eine Welle vom Griff zur Spitze und rollt die Schnur aus, danach faellt sie frei
 export class Strang {
+  fort() { this.m.parent?.remove(this.m); this.m.geometry.dispose(); }
   constructor(a, scene, low) {
     this.a = a; this.N = 48; const N = this.N, S = low ? 5 : 7; this.S = S; this.p = new Float32Array(N * 3); this.o = new Float32Array(N * 3); this.len = 1.5; this.neu = true; this.weg = 0; this.rolle = 1; this.an = false; const g = new T.BufferGeometry(), idx = [], look = [], uv = [];
     // Dicke: geflochtene Schnur, am Ende ein kleiner Glockenkoerper

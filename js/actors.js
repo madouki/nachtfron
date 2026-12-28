@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LV, lightAt, floorAt, collide } from './world.js';
 const v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3(), v4 = new T.Vector3(), q1 = new T.Quaternion(), q2 = new T.Quaternion(), q3 = new T.Quaternion();
 const S = new T.Vector3(), E = new T.Vector3(), H = new T.Vector3(), G = new T.Vector3();
-const LOOK = { maehne: [.050, .034, .026], haut: [.27, .135, .088], farbe: [.022, .07, .115], fell: [.105, .078, .056], cloth: [.026, .042, .052], cloth2: [.33, .29, .225], leather: [.07, .038, .022], skin: [.30, .265, .235], bone: [.55, .49, .38], rag: [.075, .062, .052], red: [.15, .010, .016], black: [.012, .012, .017], wood: [.075, .04, .02], hair: [.55, .55, .56], stone: [.085, .09, .11], steel: [.40, .42, .46], dark: [.12, .12, .14], gold: [.60, .37, .13] };
+const LOOK = { haut2: [.43, .245, .175], kupfer: [.17, .040, .014], mund: [.26, .055, .050], maehne: [.050, .034, .026], haut: [.27, .135, .088], farbe: [.022, .07, .115], fell: [.105, .078, .056], cloth: [.026, .042, .052], cloth2: [.33, .29, .225], leather: [.07, .038, .022], skin: [.30, .265, .235], bone: [.55, .49, .38], rag: [.075, .062, .052], red: [.15, .010, .016], black: [.012, .012, .017], wood: [.075, .04, .02], hair: [.55, .55, .56], stone: [.085, .09, .11], steel: [.40, .42, .46], dark: [.12, .12, .14], gold: [.60, .37, .13] };
 // Schwache Hardware: alle Stoffe einer Figur zu einem Netz mit Eckpunktfarben verschmelzen
 function fuse(kind) {
   const g = LV.gltf[kind]; if (g.fused) return; g.fused = true; const L = []; g.scene.traverse(n => { if (n.isSkinnedMesh && !['glow', 'blue'].includes(n.material.name)) L.push(n); }); if (L.length < 2) return;
@@ -26,7 +26,7 @@ export class Actor {
   mat(k, src) {
     const X = LV.tex; if (k === 'glow' || k === 'blue') { const c = k === 'glow' ? [3.4, 1.05, .16] : [.35, 1.15, 3.4]; const m = new T.MeshBasicMaterial({ color: new T.Color(...c) }); this.glow.push(m); return m; }
     if (k === 'fused') return this.lowMat();
-    const me = ['steel', 'dark', 'gold'].includes(k), cl = ['cloth', 'cloth2', 'rag', 'red', 'black', 'fell'].includes(k), m = new T.MeshStandardMaterial({ color: new T.Color(...(LOOK[k] ?? [.3, .3, .3])), metalness: me ? .88 : 0, roughness: me ? (k === 'gold' ? .36 : .42) : cl ? .92 : .7, map: X.grunge, normalMap: cl ? X.fab_n : X.grunge_n, side: cl ? T.DoubleSide : T.FrontSide, normalScale: new T.Vector2(cl ? .7 : k === 'haut' || k === 'farbe' ? .10 : .45, cl ? .7 : k === 'haut' || k === 'farbe' ? .10 : .45) });
+    const me = ['steel', 'dark', 'gold'].includes(k), cl = ['cloth', 'cloth2', 'rag', 'red', 'black', 'fell'].includes(k), m = new T.MeshStandardMaterial({ color: new T.Color(...(LOOK[k] ?? [.3, .3, .3])), metalness: me ? .88 : 0, roughness: me ? (k === 'gold' ? .36 : .42) : cl ? .92 : .7, map: X.grunge, normalMap: cl ? X.fab_n : X.grunge_n, side: cl ? T.DoubleSide : T.FrontSide, normalScale: new T.Vector2(cl ? .7 : ['haut', 'haut2', 'farbe', 'mund'].includes(k) ? .10 : .45, cl ? .7 : ['haut', 'haut2', 'farbe', 'mund'].includes(k) ? .10 : .45) });
     m.customProgramCacheKey = () => 'fig' + LIN(k, this.kind);
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.U); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 pd,pc,pa,el;uniform float fl,dz;float hh(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}')

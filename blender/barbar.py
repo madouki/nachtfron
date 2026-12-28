@@ -8,7 +8,7 @@ def keg(b,a,e,r0,r1):
     a=np.array(a,float); e=np.array(e,float); d=e-a; L=d@d
     def f(p): t=np.clip(((p-a)@d)/L,0,1); return np.linalg.norm(p-a-t[...,None]*d,axis=-1)-(r0+(r1-r0)*t)
     return b,f
-def form(g,Pr,mi,ma,res,ziel,k=.016,minus=(),farbe=None,mat='haut'):   # Volumen verschmelzen, Oberflaeche ziehen, Knochengewichte aus der Naehe der Muskeln
+def form(g,Pr,mi,ma,res,ziel,k=.016,minus=(),farbe=None,mat='haut',fm='farbe',us=1.):   # Volumen verschmelzen, Oberflaeche ziehen, Knochengewichte aus der Naehe der Muskeln
     ax=[np.arange(mi[i],ma[i]+res,res) for i in range(3)]; X=np.stack(np.meshgrid(*ax,indexing='ij'),-1).astype('f4')
     def feld(p):
         s=0
@@ -23,8 +23,8 @@ def form(g,Pr,mi,ma,res,ziel,k=.016,minus=(),farbe=None,mat='haut'):   # Volumen
         w={}; [w.__setitem__(Pr[j][0],w.get(Pr[j][0],0)+W[i,j]) for j in range(len(Pr)) if W[i,j]>.03]; t=sum(sorted(w.values())[-4:]); w=dict(sorted(w.items(),key=lambda q:-q[1])[:4]); ws.append({a:float(b/t) for a,b in w.items()})
     e=.002; n=np.stack([feld(V+np.eye(3)[i]*e)-feld(V-np.eye(3)[i]*e) for i in range(3)],1); a,b,c=V[F[:,0]],V[F[:,1]],V[F[:,2]]
     if (np.cross(b-a,c-a)*n[F[:,0]]).sum()<0: F=F[:,::-1]
-    xc=(mi[0]+ma[0])/2; uv=[(abs(math.atan2(p[0]-xc,p[2]+.02))*.32,p[1]*1.5) for p in V]; mid=(a+b+c)/3; M=np.array([bool(farbe and farbe(q)) for q in mid]); lk={tuple(np.round(v,6)):w for v,w in zip(V,ws)}; fw=lambda p:lk[tuple(np.round(np.array(p,float),6))]
-    for m,sel in((mat,~M),('farbe',M)):
+    xc=(mi[0]+ma[0])/2; uv=[(abs(math.atan2(p[0]-xc,p[2]+.02))*.32*us,p[1]*1.5*us) for p in V]; mid=(a+b+c)/3; M=np.array([bool(farbe and farbe(q)) for q in mid]); lk={tuple(np.round(v,6)):w for v,w in zip(V,ws)}; fw=lambda p:lk[tuple(np.round(np.array(p,float),6))]
+    for m,sel in((mat,~M),(fm,M)):
         if sel.any(): g.add([tuple(v) for v in V],[tuple(int(x) for x in q) for q in F[sel]],m,uv,fw)
 def strich(g,Pr,weg,r,w,richt):   # Farbstrich: von aussen auf die Haut gelotet
     f=lambda p:min(float(q(np.array(p)[None])[0]) for _,q in Pr); L=[]
