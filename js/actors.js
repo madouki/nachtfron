@@ -8,11 +8,14 @@ const LOOK = { maehne2: [.105, .062, .038], blue2: [.10, .22, .30], kupfer2: [.2
 // Schwache Hardware: alle Stoffe einer Figur zu einem Netz mit Eckpunktfarben verschmelzen
 function fuse(kind) {
   const g = LV.gltf[kind]; if (g.fused) return; g.fused = true; const L = []; g.scene.traverse(n => { if (n.isSkinnedMesh) L.push(n); }); if (L.length < 2) return;
-  const G = L.map(n => { const q = new T.BufferGeometry(), a = n.geometry.attributes, c = a.position.count, k = n.material.name, m = k === 'glow' ? 2 : k === 'blue' ? 3 : ['steel', 'dark', 'gold'].includes(k) ? 1 : 0, l = LOOK[k] ?? [.3, .3, .3], col = new Float32Array(c * 4); for (let i = 0; i < c; i++) col.set([...l, m], i * 4); for (const t of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) q.setAttribute(t, a[t]); q.setAttribute('look', new T.BufferAttribute(col, 4)); q.setIndex(n.geometry.index); return q; });
+  const G = L.map(n => { const q = new T.BufferGeometry(), a = n.geometry.attributes, c = a.position.count, k = n.material.name, m = k === 'glow' ? 2 : k === 'blue' ? 3 : ['steel', 'dark', 'gold'].includes(k) ? 1 : HAAR[k] ? -.02 : 0, l = LOOK[k] ?? [.3, .3, .3], col = new Float32Array(c * 4); for (let i = 0; i < c; i++) col.set([...l, m], i * 4); for (const t of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) q.setAttribute(t, a[t]); q.setAttribute('look', new T.BufferAttribute(col, 4)); q.setIndex(n.geometry.index); return q; });
   const M = mergeGeometries(G); L[0].geometry = M; L[0].material = L[0].material.clone(); L[0].material.name = 'fused'; L.slice(1).forEach(n => n.parent.remove(n));
 }
 export const verschmelzen = kind => { if (LV.low) fuse(kind); };
+const HAAR = { maehne: 1, maehne2: 1, kupfer: 1, kupfer2: 1, fell: 1, hair: 1 }; // duenne Straehnen bestehen nur aus Kanten: weniger Kantenlicht, sonst glitzern sie weiss
 const LIN = (k, kind) => kind === 'hero' && k === 'cloth' ? 'if(!gl_FrontFacing)diffuseColor.rgb*=vec3(9.,.28,.5);' : '';
+// Die Spielfigur hebt sich immer vom Dunkel ab: Aufhellung von der Kamera her und kuehles Licht an den oberen Kanten
+const HELD = '+diffuseColor.rgb*vec3(.20,.215,.27)*max(dot(normal,Vv),0.)+vec3(.16,.24,.42)*pow(clamp(1.-dot(normal,Vv),0.,1.),2.2)*(.15+.85*clamp((vec4(normal,0.)*viewMatrix).y*.8+.35,0.,1.))*(.10+diffuseColor.rgb*1.6)';
 const GANG = { walk: 1, run: 1, sprint: 1 }; // Schrittfolge beim Wechsel beibehalten
 export class Actor {
   constructor(kind, scene, o = {}) {
@@ -31,14 +34,14 @@ export class Actor {
     const X = LV.tex; if (k === 'glow' || k === 'blue') { const c = k === 'glow' ? [3.4, 1.05, .16] : [.35, 1.15, 3.4]; const m = new T.MeshBasicMaterial({ color: new T.Color(...c) }); this.glow.push(m); return m; }
     if (k === 'fused') return this.lowMat();
     const me = ['steel', 'dark', 'gold'].includes(k), cl = ['cloth', 'cloth2', 'rag', 'red', 'black', 'fell'].includes(k), m = new T.MeshStandardMaterial({ color: new T.Color(...(LOOK[k] ?? [.3, .3, .3])), metalness: me ? .88 : 0, roughness: me ? (k === 'gold' ? .36 : .42) : cl ? .92 : .7, map: X.grunge, normalMap: cl ? X.fab_n : X.grunge_n, side: cl ? T.DoubleSide : T.FrontSide, normalScale: new T.Vector2(cl ? .7 : ['haut', 'haut2', 'farbe', 'mund'].includes(k) ? .10 : .45, cl ? .7 : ['haut', 'haut2', 'farbe', 'mund'].includes(k) ? .10 : .45) });
-    m.customProgramCacheKey = () => 'fig' + LIN(k, this.kind);
+    m.customProgramCacheKey = () => 'fig' + LIN(k, this.kind) + (HAAR[k] ? 'h' : '') + (this.kind === 'hero');
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.U); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 pd,pc,pa,el;uniform float fl,dz;float hh(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}')
         .replace('#include <map_fragment>', `#include <map_fragment>
 ${LIN(k, this.kind)}if(dz>0.){float nz=texture2D(map,vMapUv*.7).r*.75+hh(floor(vMapUv*90.))*.25;if(nz<dz)discard;}`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         vec3 Lp=normalize((viewMatrix*vec4(pd,0.)).xyz),Vv=normalize(vViewPosition);float nl=clamp((dot(normal,Lp)+.3)/1.3,0.,1.);float sp=pow(max(dot(normalize(Lp+Vv),normal),0.),mix(14.,46.,metalnessFactor));float rim=pow(clamp(1.-dot(normal,Vv),0.,1.),3.);
-        totalEmissiveRadiance+=diffuseColor.rgb*(1.-metalnessFactor*.72)*(pc*nl+pa*(1.4+normal.y))+pc*sp*mix(.025,1.2,metalnessFactor)*mix(vec3(1.),diffuseColor.rgb*2.2,metalnessFactor)+vec3(.10,.15,.25)*rim*.42*(.35+diffuseColor.rgb*2.)+el*(rim*1.3+.03)+vec3(1.,.55,.3)*fl;
+        totalEmissiveRadiance+=diffuseColor.rgb*(1.-metalnessFactor*.72)*(pc*nl+pa*(1.4+normal.y))+pc*sp*mix(.025,1.2,metalnessFactor)*mix(vec3(1.),diffuseColor.rgb*2.2,metalnessFactor)*${HAAR[k] ? '.4' : '1.'}+vec3(.10,.15,.25)*rim*${HAAR[k] ? '.12' : '.42'}*(.35+diffuseColor.rgb*2.)${this.kind === 'hero' ? HELD : ''}+el*(rim*1.3+.03)+vec3(1.,.55,.3)*fl;
         if(dz>0.)totalEmissiveRadiance+=vec3(2.4,.7,.12)*smoothstep(.10,.0,texture2D(map,vMapUv*.7).r*.75+hh(floor(vMapUv*90.))*.25-dz);`);
     }; return m;
   }
@@ -46,7 +49,7 @@ ${LIN(k, this.kind)}if(dz>0.){float nz=texture2D(map,vMapUv*.7).r*.75+hh(floor(v
     const m = new T.MeshLambertMaterial({ map: LV.tex.grunge, side: T.DoubleSide }); m.customProgramCacheKey = () => 'low' + (this.kind === 'hero'); m.onBeforeCompile = s => { Object.assign(s.uniforms, this.U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 look;varying vec4 vLk;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLk=look;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vLk;uniform vec3 pd,pc,pa,el,g0,g1;uniform float fl,dz;').replace('#include <map_fragment>', '#include <map_fragment>\nif(dz>0.&&diffuseColor.r<dz)discard;diffuseColor.rgb*=vLk.a>1.5?vec3(0.):vLk.rgb;' + (this.kind === 'hero' ? 'if(!gl_FrontFacing&&vLk.r<.03&&vLk.b>.03)diffuseColor.rgb=vec3(.21,.010,.022)*(diffuseColor.r*8.+.6);' : '')).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       vec3 Lp=normalize((viewMatrix*vec4(pd,0.)).xyz),Vv=normalize(vViewPosition);float nl=clamp((dot(normal,Lp)+.3)/1.3,0.,1.);float sp=pow(max(dot(normalize(Lp+Vv),normal),0.),mix(14.,40.,vLk.a));float rim=pow(clamp(1.-dot(normal,Vv),0.,1.),3.);
-      totalEmissiveRadiance+=diffuseColor.rgb*(1.-vLk.a*.55)*(pc*nl+pa*(1.4+normal.y))+pc*sp*mix(vec3(.016),diffuseColor.rgb*2.4,vLk.a)+vec3(.10,.15,.25)*rim*.42*(.35+diffuseColor.rgb*2.)+el*(rim*1.3+.03)+vec3(1.,.55,.3)*fl;if(dz>0.)totalEmissiveRadiance+=vec3(2.4,.7,.12)*step(.0,dz)*.35;if(vLk.a>1.5)totalEmissiveRadiance=vLk.a<2.5?g0:g1;`); }; return m;
+      totalEmissiveRadiance+=diffuseColor.rgb*(1.-vLk.a*.55)*(pc*nl+pa*(1.4+normal.y))+pc*sp*mix(vec3(vLk.a<-.01?.006:.016),diffuseColor.rgb*2.4,max(vLk.a,0.))+vec3(.10,.15,.25)*rim*(vLk.a<-.01?.12:.42)*(.35+diffuseColor.rgb*2.)${this.kind === 'hero' ? HELD : ''}+el*(rim*1.3+.03)+vec3(1.,.55,.3)*fl;if(dz>0.)totalEmissiveRadiance+=vec3(2.4,.7,.12)*step(.0,dz)*.35;if(vLk.a>1.5)totalEmissiveRadiance=vLk.a<2.5?g0:g1;`); }; return m;
   }
   play(n, { fade = .12, rate = 1, loop = false, at = 0, force = false } = {}) {
     const a = this.clips[n]; if (!a) return; if (this.cur === a && !force) { a.timeScale = rate; return; }

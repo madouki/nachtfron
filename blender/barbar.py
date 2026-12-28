@@ -146,8 +146,8 @@ def barbar():
     for lage,(n,yo,lo_,hi_,ab) in enumerate(((17,.800,.30,.37,.000),(16,.845,.24,.33,.010),(14,.885,.19,.27,.019))):
         for k in range(n):
             t=math.radians(66+228*(k+.5*(lage%2))/(n-1+.5*(lage%2))+R_.uniform(-4,4)); l=R_.uniform(lo_,hi_)*(1-.16*abs(math.cos(t/2))); s_,c_=math.sin(t),math.cos(t); sw=R_.uniform(.10,.22)*R_.choice((-1,1)); zu=(math.pi-t)*.20
-            q=lambda f,r,o=0:(r*math.sin(t+zu*f+sw*math.sin(f*5.2)+o),h+yo-l*f,-.028-.030*f+r*1.10*math.cos(t+zu*f+sw*math.sin(f*5.2)+o))
-            locke(g,[(.052*s_,h+yo+.030,-.024+.062*c_),q(.0,.086+ab),q(.25,.098+ab),q(.52,.094+ab),q(.78,.104+ab),q(1.,.126+ab)],R_.uniform(.017,.024),R_.uniform(.007,.010),'maehne2' if R_.random()<.26 else 'maehne',kopf,Mk)
+            ro=.090*math.sqrt(max(.05,1-((yo-.790)/.118)**2))+.006+ab*.4; q=lambda f,r,o=0:(r*math.sin(t+zu*f+sw*math.sin(f*5.2)+o),h+yo-l*f,-.028-.030*f+r*1.10*math.cos(t+zu*f+sw*math.sin(f*5.2)+o))
+            locke(g,[(ro*.55*s_,h+yo+.020,-.026+ro*.66*c_),q(.0,ro),q(.25,.096+ab),q(.52,.094+ab),q(.78,.104+ab),q(1.,.126+ab)],R_.uniform(.017,.024),R_.uniform(.007,.010),'maehne2' if R_.random()<.26 else 'maehne',kopf,Mk)
     # Stirnhaar: vom Ansatz hochgeworfen, nach hinten und zu den Seiten
     for lage in(0,1):
         for k in range(13-2*lage):

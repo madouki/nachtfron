@@ -3,6 +3,36 @@ import * as T from 'three';
 const v = new T.Vector3(), q = new T.Quaternion(), e = new T.Euler(), m4 = new T.Matrix4();
 const GOLD = 1;
 const wechsel = (n, k) => { const o = []; for (let i = 0; i <= n * k; i++) { const a = Math.min(n - 1, Math.floor(i / k)), t = i / k - a, t2 = t * t, t3 = t2 * t, w = [.5 * (-t3 + 2 * t2 - t), .5 * (3 * t3 - 5 * t2 + 2), .5 * (-3 * t3 + 4 * t2 + t), .5 * (t3 - t2)], z = new Map(); [a - 1, a, a + 1, a + 2].forEach((j, c) => { j = Math.max(0, Math.min(n, j)); z.set(j, (z.get(j) || 0) + w[c]); }); o.push([...z]); } return o; }; // Zwischenpunkte auf runder Kurve
+// Stickerei: R = Goldfaden, G = Damast Ton in Ton. Einmal gezeichnet, fuer beide Figuren mit eigenem Zeichen
+const ZIER = {};
+function zierBild(bar) {
+  const k = bar ? 'b' : 'j'; if (ZIER[k]) return ZIER[k]; const W = 384, H = 480, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.lineCap = g.lineJoin = 'round'; g.globalCompositeOperation = 'lighter';
+  // Damast: Spitzbogen mit Knospe, versetzt
+  g.strokeStyle = g.fillStyle = '#00ff00'; for (let r = -1; r < 9; r++) for (let q = -1; q < 8; q++) { const x = q * 56 + (r & 1) * 28, y = r * 58; g.lineWidth = 3; g.beginPath(); g.moveTo(x - 20, y + 26); g.quadraticCurveTo(x - 22, y - 8, x, y - 28); g.quadraticCurveTo(x + 22, y - 8, x + 20, y + 26); g.stroke(); g.beginPath(); g.ellipse(x, y + 2, 5, 12, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(x - 9, y + 12, 3, 8, .7, 0, 7); g.fill(); g.beginPath(); g.ellipse(x + 9, y + 12, 3, 8, -.7, 0, 7); g.fill(); }
+  g.globalCompositeOperation = 'source-over'; const gold = '#ff0000', L = (w, f) => { g.lineWidth = w; g.strokeStyle = gold; g.beginPath(); f(); g.stroke(); };
+  // Saum: Borte, innere Linie, Ranke mit Blaettern
+  g.fillStyle = gold; g.fillRect(0, 0, 9, H); g.fillRect(W - 9, 0, 9, H); g.fillRect(0, H - 34, W, 26); L(2.5, () => { g.moveTo(34, 0); g.lineTo(34, H - 66); g.lineTo(W - 34, H - 66); g.lineTo(W - 34, 0); });
+  const blatt = (x, y, a, s) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = gold; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(s * .5, -s * .45, s, 0); g.quadraticCurveTo(s * .5, s * .45, 0, 0); g.fill(); g.restore(); };
+  for (const s of [0, 1]) { const X = x => s ? W - x : x; L(2.5, () => { for (let y = 0; y <= H - 62; y += 4) g.lineTo(X(21.5 + 6 * Math.sin(y * .105)), y); }); for (let y = 10, n = 0; y < H - 70; y += 30, n++) blatt(X(21.5 + 6 * Math.sin(y * .105)), y, (n & 1 ? .5 : 2.6) * (s ? -1 : 1) + (s ? Math.PI : 0), 11); }
+  L(2.5, () => { for (let x = 34; x <= W - 34; x += 4) g.lineTo(x, H - 50 + 6 * Math.sin(x * .105)); }); for (let x = 44, n = 0; x < W - 40; x += 30, n++) blatt(x, H - 50 + 6 * Math.sin(x * .105), n & 1 ? -1.1 : 1.1, 11);
+  // Zeichen: Totenglocke im Strahlenkranz
+  const mx = W / 2, my = 196; g.save(); g.translate(mx, my);
+  for (let i = 0; i < 24; i++) { g.save(); g.rotate(i * Math.PI / 12); g.fillStyle = gold; const l = i % 2 ? 92 : 108; g.beginPath(); g.moveTo(-3.6, -76); g.lineTo(0, -l); g.lineTo(3.6, -76); g.fill(); g.restore(); }
+  L(4, () => g.arc(0, 0, 72, 0, 7)); L(1.8, () => g.arc(0, 0, 64, 0, 7));
+  g.fillStyle = gold; g.beginPath(); g.moveTo(-9, -44); g.quadraticCurveTo(-27, -36, -27, -8); g.quadraticCurveTo(-28, 18, -45, 30); g.lineTo(45, 30); g.quadraticCurveTo(28, 18, 27, -8); g.quadraticCurveTo(27, -36, 9, -44); g.fill(); L(5, () => g.arc(0, -50, 7, 0, 7)); g.beginPath(); g.arc(0, 40, 8.5, 0, 7); g.fill();
+  const dunkel = (w, f) => { g.lineWidth = w; g.strokeStyle = '#000'; g.beginPath(); f(); g.stroke(); }; dunkel(2.6, () => { g.moveTo(-32, 19); g.lineTo(32, 19); }); dunkel(2.2, () => { g.moveTo(-26, -14); g.lineTo(26, -14); });
+  if (bar) dunkel(3.6, () => { g.moveTo(15, 31); g.lineTo(8, 14); g.lineTo(14, 3); g.lineTo(5, -9); g.lineTo(8, -21); }); // der Sprung
+  else for (const s of [-1, 1]) for (let i = 0; i < 4; i++) blatt(s * (34 + i * 3), 4 - i * 13, s > 0 ? -.55 - i * .12 : Math.PI + .55 + i * .12, 25 - i * 3); // Rabenschwingen
+  g.restore();
+  // Zeichen klein ueber dem Saum, dazwischen Kreuzblumen
+  for (const [x, y, s] of [[W * .26, 338, 1], [W * .5, 356, 1.25], [W * .74, 338, 1]]) for (let i = 0; i < 4; i++) blatt(x, y, i * Math.PI / 2, 15 * s);
+  const t = new T.CanvasTexture(c); t.colorSpace = T.NoColorSpace; t.flipY = false; t.anisotropy = 4; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; return ZIER[k] = t;
+}
+function besticken(m, low, bar) {
+  const vor = m.onBeforeCompile, key = m.customProgramCacheKey?.() ?? '', t = zierBild(bar); m.customProgramCacheKey = () => key + 'zier'; if (!low) { m.color.setRGB(.0265, .054, .092); }
+  m.onBeforeCompile = (s, r) => { vor.call(m, s, r); s.uniforms.zi = { value: t }; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform sampler2D zi;void main() {vec4 zz=vec4(0.);').replace('#include <normal_fragment_begin>', 'if(gl_FrontFacing){zz=texture2D(zi,vMapUv/vec2(2.2,2.6));diffuseColor.rgb*=1.+zz.g*.85;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.47,.265,.080)*(.55+1.1*texture2D(map,vMapUv*2.3).r),zz.r);}\n#include <normal_fragment_begin>').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>').replace('#include <lights_fragment_begin>', 'totalEmissiveRadiance+=zz.r*vec3(1.,.62,.22)*(pc*(nl*nl*.20+sp*.7)+.010+rim*.10)*(.4+texture2D(map,vMapUv*2.3).r);\n#include <lights_fragment_begin>'); };
+  return m;
+}
 export class Umhang {
   fort() { this.m.parent?.remove(this.m); this.m.geometry.dispose(); }
   constructor(a, scene, low, br = 1) {
@@ -15,9 +45,9 @@ export class Umhang {
     // Sichtbares Netz: feiner als die Rechnung, mit eingelegten Falten und zerrissenem Saum
     const kc = low ? 3 : 4, kr = low ? 2 : 3; this.sc = wechsel(C - 1, kc); this.sr = wechsel(R - 1, kr); const X = this.sc.length, Y = this.sr.length; this.X = X; this.Y = Y; const g = new T.BufferGeometry(); this.pos = new Float32Array(X * Y * 3); this.nor = new Float32Array(X * Y * 3); const uv = [], idx = [], look = []; let z = 5; const zu = () => (z = z * 16807 % 2147483647) / 2147483647;
     this.falt = Array.from({ length: X }, (_, x) => Math.sin(x / (X - 1) * Math.PI * 11) * .5 + Math.sin(x / (X - 1) * Math.PI * 7 + 1) * .3); this.saum = Array.from({ length: X }, (_, x) => .05 * zu() + .09 * Math.max(0, Math.sin(x * 1.9)) * zu() + .10 * Math.abs(x / (X - 1) - .5));
-    for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { uv.push(x / X * 2.2, y / Y * 2.6); { const rand = Math.min(x, X - 1 - x) < 1 || y > Y - 3 && y < Y - 1; look.push(...(rand ? [.50, .30, .10, 1] : [.0295, .052, .074, 0])); } if (x && y) { const i = y * X + x; idx.push(i - X - 1, i - 1, i - X, i - X, i - 1, i); } }
+    for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) { uv.push(x / (X - 1) * 2.2, y / (Y - 1) * 2.6); { look.push(.0285, .054, .092, 0); } if (x && y) { const i = y * X + x; idx.push(i - X - 1, i - 1, i - X, i - X, i - 1, i); } }
     this.pa = new T.BufferAttribute(this.pos, 3); this.na = new T.BufferAttribute(this.nor, 3); g.setAttribute('position', this.pa); g.setAttribute('normal', this.na); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(uv), 2)); g.setAttribute('look', new T.BufferAttribute(new Float32Array(look), 4)); g.setIndex(idx);
-    this.m = new T.Mesh(g, low ? a.mat('fused') : a.mat('cloth')); this.m.frustumCulled = false; this.m.castShadow = this.m.receiveShadow = !low; scene.add(this.m); this.tmp = new Float32Array(R * X * 3); this.K = Array.from({ length: 6 }, () => new Float32Array(4)); this.t = 0;
+    this.m = new T.Mesh(g, besticken(low ? a.mat('fused') : a.mat('cloth'), low, br > 1)); this.m.frustumCulled = false; this.m.castShadow = this.m.receiveShadow = !low; scene.add(this.m); this.tmp = new Float32Array(R * X * 3); this.K = Array.from({ length: 6 }, () => new Float32Array(4)); this.t = 0;
   }
   // Verankerung in Weltlage. Beim Ueberschlag bleibt sie aufrecht, sonst wickelt sich der Stoff um die Laeuterin
   anker() { const b = this.a.bones.chest, n = this.a.name; v.setFromMatrixPosition(b.matrixWorld); const roll = n === 'roll'; if (!roll) { b.getWorldQuaternion(q); } else { e.set(.35, this.a.yaw, 0); q.setFromEuler(e); } const y = roll ? .06 : 0, vx = v.x, vy = v.y, vz = v.z; for (let c = 0; c < this.C; c++) { const k = this.an[c]; v.set(k[0], k[1] + y, k[2]).applyQuaternion(q); this.ak[c * 3] = vx + v.x; this.ak[c * 3 + 1] = vy + v.y; this.ak[c * 3 + 2] = vz + v.z; } }
