@@ -11,6 +11,7 @@ function fuse(kind) {
   const G = L.map(n => { const q = new T.BufferGeometry(), a = n.geometry.attributes, c = a.position.count, k = n.material.name, m = k === 'glow' ? 2 : k === 'blue' ? 3 : ['steel', 'dark', 'gold'].includes(k) ? 1 : 0, l = LOOK[k] ?? [.3, .3, .3], col = new Float32Array(c * 4); for (let i = 0; i < c; i++) col.set([...l, m], i * 4); for (const t of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) q.setAttribute(t, a[t]); q.setAttribute('look', new T.BufferAttribute(col, 4)); q.setIndex(n.geometry.index); return q; });
   const M = mergeGeometries(G); L[0].geometry = M; L[0].material = L[0].material.clone(); L[0].material.name = 'fused'; L.slice(1).forEach(n => n.parent.remove(n));
 }
+export const verschmelzen = kind => { if (LV.low) fuse(kind); };
 const LIN = (k, kind) => kind === 'hero' && k === 'cloth' ? 'if(!gl_FrontFacing)diffuseColor.rgb*=vec3(9.,.28,.5);' : '';
 export class Actor {
   constructor(kind, scene, o = {}) {
@@ -18,7 +19,7 @@ export class Actor {
     this.pos = new T.Vector3(); this.yaw = 0; this.r = o.r ?? .38; this.scale = o.scale ?? 1; this.root.scale.setScalar(this.scale); scene.add(this.root); this.bones = {}; this.vy = 0; this.speed = 0; this.flash = { value: 0 }; this.U = { pd: { value: new T.Vector3(0, 1, 0) }, pc: { value: new T.Color() }, pa: { value: new T.Color(.045, .058, .085) }, fl: this.flash, dz: { value: 0 }, el: { value: new T.Color(0, 0, 0) }, g0: { value: new T.Color(3.4, 1.05, .16) }, g1: { value: new T.Color(.35, 1.15, 3.4) } }; this.glow = LV.low && g.fused ? [{ color: this.U.g0.value }, { color: this.U.g1.value }] : []; // Augen und Glut stecken im selben Netz, Merkmal 2 und 3
     const M = {}; this.root.traverse(n => {
       if (n.isBone) this.bones[n.name] = n; if (n.isMesh) {
-        n.frustumCulled = false; n.castShadow = !LV.low; n.receiveShadow = !LV.low; const k = n.material.name; n.material = M[k] ??= this.mat(k, n.material);
+        n.frustumCulled = false; if (n.isSkinnedMesh) n.boundingSphere = new T.Sphere(new T.Vector3(0, 1, 0), 2); n.castShadow = !LV.low; n.receiveShadow = !LV.low; const k = n.material.name; n.material = M[k] ??= this.mat(k, n.material);
       }
     });
     { let sk = null; this.root.traverse(n => { if (!n.isSkinnedMesh) return; const s = n.skeleton; if (!sk) sk = s; else if (s !== sk && s.bones.length === sk.bones.length && s.bones.every((b, i) => b === sk.bones[i] && s.boneInverses[i].equals(sk.boneInverses[i]))) { s.dispose(); n.bind(sk, n.bindMatrix); } }); if (sk && LV.low) { const u = sk.update; sk.update = () => { if (this.frisch === false) return; this.frisch = false; u.call(sk); }; } } // ein Skelett je Figur, sonst geht es doppelt an die Grafikkarte

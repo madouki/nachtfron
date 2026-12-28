@@ -1,0 +1,22 @@
+// Speicher sparen, vor allem fuer Edge auf der Xbox: kompakte Zahlenformate, keine Kopien im Hauptspeicher, komprimierte Texturen
+import * as T from 'three';
+const halb = (a, z) => { const n = a.count, s = a.itemSize, o = new Uint16Array(n * z); for (let i = 0; i < n; i++) for (let k = 0; k < s; k++) o[i * z + k] = T.DataUtils.toHalfFloat(Math.max(-65000, Math.min(65000, a.array[i * s + k]))); return new T.Float16BufferAttribute(o, z); };
+const fest = (a, z, K, m) => { const n = a.count, s = a.itemSize, o = new K(n * z); for (let i = 0; i < n; i++) for (let k = 0; k < s; k++) o[i * z + k] = Math.round(Math.max(K === Int8Array || K === Int16Array ? -1 : 0, Math.min(1, a.array[i * s + k])) * m); return new T.BufferAttribute(o, z, true); };
+const spanne = a => { let lo = 1e9, hi = -1e9; for (const v of a.array) { if (v < lo) lo = v; if (v > hi) hi = v; } return [lo, hi]; };
+const schon = new WeakMap(); // Abschnitte teilen sich Punktdaten, das muss so bleiben
+function dicht(k, a, genau) { if (k === 'normal') return genau ? fest(a, 4, Int16Array, 32767) : fest(a, 4, Int8Array, 127); if (k === 'uv1' || k === 'uv2' || k === 'look') return halb(a, a.itemSize); if (k === 'skinWeight') return fest(a, 4, Uint16Array, 65535); if (k !== 'color' && k !== 'kl') return a;
+  const [lo, hi] = spanne(a), f = lo >= 0 && hi <= 1 && !genau ? fest(a, 4, Uint8Array, 255) : halb(a, 4), e = f.array instanceof Uint8Array ? 255 : 15360; if (k === 'color' && a.itemSize === 3) for (let i = 3; i < f.array.length; i += 4) f.array[i] = e; return f; }
+export function klein(g, genau = false) { // Netz verkleinern. Lage und Kachel-UV bleiben genau, der Rest braucht keine 32 Bit
+  if (g.userData.klein || g.isInstancedBufferGeometry) return g; g.userData.klein = 1; const A = g.attributes; g.boundingSphere ?? g.computeBoundingSphere(); g.boundingBox ?? g.computeBoundingBox();
+  for (const [k, a] of Object.entries(A)) { if (a.isInterleavedBufferAttribute || !(a.array instanceof Float32Array) || a.usage !== T.StaticDrawUsage) continue; let n = schon.get(a); if (!n) { n = dicht(k, a, genau); schon.set(a, n); } if (n !== a) g.setAttribute(k, n); }
+  const i = g.index; if (i && i.array instanceof Uint32Array && A.position.count < 65536) g.setIndex(new T.BufferAttribute(new Uint16Array(i.array), 1)); return g;
+}
+const leer = function () { this.array = null; };
+export function frei(g) { if (g.isInstancedBufferGeometry || g.userData.frei) return; g.userData.frei = 1; for (const a of [...Object.values(g.attributes), g.index]) if (a && !a.isInterleavedBufferAttribute && a.usage === T.StaticDrawUsage && a.array) a.onUpload(leer); }
+// Alles einmal winzig zeichnen, damit die Daten auf der Grafikkarte liegen und im Hauptspeicher frei werden
+export function abladen(R, liste) { const rt = new T.WebGLRenderTarget(1, 1), sz = new T.Scene(), cam = new T.PerspectiveCamera(), mat = new T.MeshBasicMaterial(), alt = R.getRenderTarget(), auto = R.shadowMap.enabled; R.shadowMap.enabled = false; R.setRenderTarget(rt);
+  for (let i = 0; i < liste.length; i += 40) { const B = liste.slice(i, i + 40).map(g => { const m = new T.Mesh(g, mat), d = g.drawRange.count; m.frustumCulled = false; m.scale.setScalar(1e-9); sz.add(m); g.setDrawRange(0, 3); return [g, d, m]; }); R.render(sz, cam); for (const [g, d, m] of B) { g.setDrawRange(0, d); sz.remove(m); } } R.setRenderTarget(alt); R.shadowMap.enabled = auto; rt.dispose(); mat.dispose(); }
+const oeffne = async u => { const r = await fetch(u); if (!r.ok) throw Error(u + ' ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };
+export const kannBC = R => !!(window.DecompressionStream && R.extensions.has('WEBGL_compressed_texture_s3tc') && R.extensions.has('WEBGL_compressed_texture_s3tc_srgb'));
+export async function bc1(url) { const ab = await oeffne(url), v = new DataView(ab); let W = v.getUint16(4, true), o = 12; const srgb = v.getUint8(8), mips = []; for (let w = W; ; w >>= 1) { const n = Math.max(1, w >> 2) ** 2 * 8; mips.push({ data: new Uint8Array(ab, o, n), width: w, height: w }); o += n; if (w === 1) break; }
+  const t = new T.CompressedTexture(mips, W, W, T.RGB_S3TC_DXT1_Format, T.UnsignedByteType, T.UVMapping, T.RepeatWrapping, T.RepeatWrapping, T.LinearFilter, T.LinearMipmapLinearFilter, 8, srgb ? T.SRGBColorSpace : T.NoColorSpace); t.needsUpdate = true; t.onUpdate = () => { for (const m of t.mipmaps) m.data = null; t.onUpdate = null; }; return t; }
