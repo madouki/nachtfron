@@ -89,9 +89,10 @@ def barbar():
         for k in range(n):
             a=360/n*(k+.5*lay); t=math.radians(a)
             if abs((a+180)%360-180)<20: continue
-            loft(g,[(h+.010,0,0,.164+r,.128+r),(h-l*.28,0,-.002,.205+r,.166+r),(h-l*.6,0,-.004,.222+r,.190+r),(h-l*(1+.05*(k%3)),0,-.010,.240+r,.222+r)],m,skirtW(h),n=3,sub=2,arc=(a-13.5,a+13.5),hem=.03,seed=k)
-            if lay: tube(g,[((.243+r)*math.sin(t),h-l*.90,-.009+(.224+r)*math.cos(t)),((.247+r)*math.sin(t),h-l*.97,-.009+(.228+r)*math.cos(t))],.011,'gold',skirtW(h),6)
-    loft(g,[(h+.0,0,.133,.066,.010),(h-.2,0,.172,.080,.012),(h-.47,0,.205,.072,.010)],'red',skirtW(h),n=12,hem=.06); loft(g,[(h+.0,0,-.130,.075,.010),(h-.2,0,-.180,.092,.012),(h-.45,0,-.215,.085,.010)],'red',skirtW(h),n=12,hem=.06)
+            hi=abs((a+180)%360-180)>105; e=.86 if hi else 1.
+            loft(g,[(h+.010,0,0,.164+r,.128+r),(h-l*.28,0,-.002,(.205+r)*e,(.166+r)*e),(h-l*.6,0,-.004,(.222+r)*e,(.190+r)*e),(h-l*(1+.05*(k%3)),0,-.010,(.240+r)*e,(.222+r)*e)],m,skirtW(h),n=3,sub=2,arc=(a-13.5,a+13.5),hem=.03,seed=k)
+            if lay and not hi: tube(g,[((.243+r)*math.sin(t),h-l*.90,-.009+(.224+r)*math.cos(t)),((.247+r)*math.sin(t),h-l*.97,-.009+(.228+r)*math.cos(t))],.011,'gold',skirtW(h),6)
+    loft(g,[(h+.0,0,.133,.066,.010),(h-.2,0,.172,.080,.012),(h-.47,0,.205,.072,.010)],'red',skirtW(h),n=12,hem=.06); loft(g,[(h+.0,0,-.130,.075,.010),(h-.2,0,-.158,.092,.012),(h-.45,0,-.186,.085,.010)],'red',skirtW(h),n=12,hem=.06)
     # Fellharnisch: fellbesetzte Riemen von beiden Schultern zum Eisenring, von dort um die Rippen
     M=(0,h+.285,.150)
     def riemen(Pk,n,seed,b=.021):

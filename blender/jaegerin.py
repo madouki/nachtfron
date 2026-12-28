@@ -37,11 +37,11 @@ def jaegerin():
     loft(g,[(h+.455,0,-.010,.122,.092),(h+.53,0,-.022,.110,.098),(h+.600,0,-.044,.128,.116)],'leather','chest',n=34,arc=(56,304),fold=(3,.03)); loft(g,[(h+.455,0,-.010,.116,.087),(h+.53,0,-.022,.104,.092),(h+.596,0,-.044,.122,.110)],'red','chest',n=34,arc=(56,304),flip=True)
     tube(g,[(.0545*math.sin(t)*1.05,h+.634,-.006+.057*math.cos(t)) for t in np.radians(np.linspace(18,342,25))],.0036,'gold','neck',5); tube(g,[(( .129)*math.sin(t),h+.601,-.044+.117*math.cos(t)) for t in np.radians(np.linspace(57,303,31))],.0042,'gold','chest',5)
     # Langer Mantel: vorn offen, hinten geschlitzt, Goldsaum
-    M=[(h+.13,0,0,.116,.092),(h+.02,0,-.004,.160,.128),(h-.12,0,-.012,.200,.172),(h-.36,0,-.022,.252,.232),(h-.62,0,-.036,.300,.290),(h-.82,0,-.050,.330,.330)]
+    M=[(h+.13,0,0,.116,.092),(h+.02,0,-.004,.160,.128),(h-.12,0,-.006,.196,.160),(h-.36,0,-.006,.240,.198),(h-.62,0,.012,.280,.220),(h-.82,0,.018,.302,.236)]
     for a0,a1 in((42,177),(183,318)):
         loft(g,M,'leather',K,n=34,sub=4,arc=(a0,a1),fold=(9,.075,1.2),hem=.05)
         for a in[q for q in(a0,a1) if q in(42,318)]:
-            t=math.radians(a); tube(g,[(x+rx*math.sin(t)*1.006,y,c+rz*math.cos(t)*1.012) for y,x,c,rx,rz in M[:-1]+[(h-.78,0,-.047,.325,.323)]],.0052,'gold',K,5)
+            t=math.radians(a); tube(g,[(x+rx*math.sin(t)*1.006,y,c+rz*math.cos(t)*1.012) for y,x,c,rx,rz in M[:-1]+[(h-.78,0,.017,.298,.233)]],.0052,'gold',K,5)
     loft(g,[(h+.03,0,.004,.150,.118),(h-.11,0,.004,.168,.140),(h-.24,0,.004,.178,.156)],'cloth',K,n=36,arc=(-48,48),fold=(9,.03,1),hem=.05)
     # Zwei Guertel, Schaerpe, Glockenschliesse
     for y,d,a in((h+.070,.0,.0),(h+.018,.012,.035)):

@@ -21,7 +21,7 @@ export class Actor {
         n.frustumCulled = false; n.castShadow = !LV.low; n.receiveShadow = !LV.low; const k = n.material.name; n.material = M[k] ??= this.mat(k, n.material);
       }
     });
-    { let sk = null; this.root.traverse(n => { if (!n.isSkinnedMesh) return; const s = n.skeleton; if (!sk) sk = s; else if (s !== sk && s.bones.length === sk.bones.length && s.bones.every((b, i) => b === sk.bones[i] && s.boneInverses[i].equals(sk.boneInverses[i]))) { s.dispose(); n.bind(sk, n.bindMatrix); } }); } // ein Skelett je Figur, sonst geht es doppelt an die Grafikkarte
+    { let sk = null; this.root.traverse(n => { if (!n.isSkinnedMesh) return; const s = n.skeleton; if (!sk) sk = s; else if (s !== sk && s.bones.length === sk.bones.length && s.bones.every((b, i) => b === sk.bones[i] && s.boneInverses[i].equals(sk.boneInverses[i]))) { s.dispose(); n.bind(sk, n.bindMatrix); } }); if (sk && LV.low) { const u = sk.update; sk.update = () => { if (this.frisch === false) return; this.frisch = false; u.call(sk); }; } } // ein Skelett je Figur, sonst geht es doppelt an die Grafikkarte
     this.mix = new T.AnimationMixer(this.root); this.clips = {}; for (const a of g.animations) { if (kind === 'hero') a.tracks = a.tracks.filter(t => !/^(wA|wB|wC|wD)\.|^weaponL\.(scale|position)/.test(t.name)); const c = this.mix.clipAction(a); this.clips[a.name] = c; }
     this.cape = [0, 1, 2, 3].map(() => ({ x: .12, z: 0, vx: 0, vz: 0 })); this.cur = null; this.ik = 0; this.ikT = o.ik ?? 0; this.grip = o.grip ?? .36; this.twist = 0; this.lyaw = 0;
   }
@@ -56,6 +56,7 @@ ${LIN(k, this.kind)}if(dz>0.){float nz=texture2D(map,vMapUv*.7).r*.75+hh(floor(v
     if (this.vy > 0 || this.pos.y > f + .32 || (this.vy < 0 && this.pos.y > f + .02)) { this.vy -= 22 * dt; this.pos.y += (this.vy + 11 * dt) * dt; if (this.vy <= 0 && this.pos.y <= f) { this.jump = 0; this.land = -this.vy; this.pos.y = f; this.vy = 0; } } else { this.pos.y += (f - this.pos.y) * Math.min(1, dt * 16); this.vy = 0; }
   }
   update(dt, t, vel = v4.set(0, 0, 0)) {
+    this.frisch = true; // ferne Gegner bewegen sich seltener, dann bleibt auch ihr Skelett auf der Grafikkarte liegen
     this.root.position.copy(this.pos); this.root.rotation.y = this.yaw + this.lyaw; this.mix.update(dt); if (this.lyaw) { const b = this.bones.spine; if (b) b.rotateY(-this.lyaw * .85); }
     if (this.look && this.bones.head) { this.bones.head.rotateY(this.look); }
     // Umhang: gedaempfte Feder je Knochen
