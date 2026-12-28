@@ -1,7 +1,7 @@
 # Die Jaegerin, neu geformt: Gesicht und Oberkoerper aus verschmolzenen Volumen, kupferroter Zopf mit Schellen, Krempenhut, Mieder, langer Mantel, Knochenmaske am Guertel
 import sys; sys.argv=[a for a in sys.argv if a!='hero']+['_']
 from barbar import *; from barbar import C as CH
-C.MATS['haut2']=((.52,.33,.25),0,.55); C.MATS['kupfer']=((.30,.085,.030),0,.6); C.MATS['mund']=((.30,.075,.07),0,.5)
+C.MATS['haut2']=((.52,.33,.25),0,.55); C.MATS['kupfer2']=((.42,.14,.05),0,.6); C.MATS['gruen']=((.08,.20,.12),0,.4); C.MATS['kupfer']=((.30,.085,.030),0,.6); C.MATS['mund']=((.30,.075,.07),0,.5)
 def jaegerin():
     J,h=rig(sh=.180); g=Geo(); o=J['weapon'][1]
     for n in('wA','wB','wC','wD'): J[n]=('weapon',o)
@@ -25,17 +25,17 @@ def jaegerin():
     H=[ell('head',(0,h+.780,-.012),(.074,.086,.094)),ell('head',(0,h+.712,.020),(.054,.062,.064)),ell('head',(0,h+.660,.052),(.020,.019,.022)),keg('head',(-.030,h+.772,.070),(.030,h+.772,.070),.0095,.0095),keg('head',(0,h+.752,.084),(0,h+.716,.101),.0062,.0090),keg('neck',(0,h+.50,-.012),(0,h+.67,.0),.047,.042),keg('head',(-.0165,h+.6880,.0765),(0,h+.6885,.0825),.0036,.0054),keg('head',(.0165,h+.6880,.0765),(0,h+.6885,.0825),.0036,.0054),ell('head',(0,h+.6805,.0800),(.0150,.0052,.0068))]
     for s in(1,-1): H+=[ell('head',(s*.042,h+.720,.054),(.020,.017,.022)),ell('head',(s*.077,h+.735,-.006),(.008,.024,.015)),ell('head',(s*.009,h+.714,.094),(.0065,.0055,.007)),keg('head',(s*.052,h+.700,.014),(s*.016,h+.657,.050),.016,.013)]
     aug=[(ell('',(s*.0290,h+.7460,.092),(.0165,.0105,.014))[1],.008) for s in(1,-1)]
-    form(g,H,(-.10,h+.505,-.13),(.10,h+.885,.13),.0046,3800,.0052,aug,lambda p:(p[0]/.0205)**2+((p[1]-h-.6838)/(.0082 if p[1]<h+.6838 else .0072-.0022*math.exp(-(p[0]/.003)**2)))**2<1 and p[2]>.07,'haut2','mund',.12)
+    form(g,H,(-.10,h+.505,-.13),(.10,h+.885,.13),.0046,3800,.0052,aug,lambda p:(p[0]/.0205)**2+((p[1]-h-.6838)/(.0082 if p[1]<h+.6838 else .0072-.0022*math.exp(-(p[0]/.003)**2)))**2<1 and p[2]>.07,'haut2','mund',.35)
     for s in(1,-1):
-        ball(g,(s*.0290,h+.7455,.0755),(.0125,.0085,.0090),'bone','head',10,7); ball(g,(s*.0286,h+.7455,.0826),(.0052,.0058,.0024),'gold','head',9,6); ball(g,(s*.0286,h+.7455,.0842),(.0026,.0031,.0015),'black','head',7,5); ball(g,(s*.0286+.0016,h+.7476,.0852),(.0010,.0010,.0007),'glow','head',5,3); tube(g,[(s*.0125,h+.7480,.0815),(s*.021,h+.7555,.0840),(s*.033,h+.7568,.0800),(s*.0450,h+.7515,.0690)],[.0025,.0044,.0044,.0022],'haut2','head',7)
-        tube(g,[(s*.0140,h+.7470,.0855),(s*.022,h+.7540,.0870),(s*.034,h+.7550,.0830),(s*.0455,h+.7510,.0725)],[.0010,.0016,.0020,.0008],'black','head',5)   # Lidstrich
-        tube(g,[(s*.0110,h+.7680,.0885),(s*.026,h+.7775,.0850),(s*.049,h+.7710,.0655)],[.0016,.0030,.0009],'kupfer','head',5)
+        ball(g,(s*.0290,h+.7455,.0755),(.0125,.0085,.0090),'cloth2','head',10,7); ball(g,(s*.0286,h+.7455,.0812),(.0068,.0074,.0036),'gruen','head',9,6); ball(g,(s*.0286,h+.7455,.0838),(.0034,.0040,.0021),'black','head',7,5); tube(g,[(s*.0125,h+.7480,.0815),(s*.021,h+.7555,.0840),(s*.033,h+.7568,.0800),(s*.0450,h+.7515,.0690)],[.0025,.0044,.0044,.0022],'haut2','head',7)
+        tube(g,[(s*.0140,h+.7470,.0855),(s*.022,h+.7540,.0870),(s*.034,h+.7550,.0830),(s*.0455,h+.7510,.0725)],[.0014,.0026,.0030,.0012],'black','head',5)   # Lidstrich
+        tube(g,[(s*.0110,h+.7680,.0885),(s*.026,h+.7775,.0850),(s*.049,h+.7710,.0655)],[.0018,.0036,.0011],'kupfer','head',5)
         ball(g,(s*.078,h+.708,.002),(.006,.010,.006),'gold','head',8,6)
     tube(g,[(.0470,h+.735,.0705),(.0400,h+.712,.0765),(.0330,h+.694,.0790)],[.0006,.0016,.0006],'mund','head',4)   # alte Narbe
     # Hemdkragen, Mantelkragen
-    loft(g,[(h+.500,0,-.012,.066,.062),(h+.545,0,-.010,.056,.054),(h+.600,0,-.006,.053,.053),(h+.634,0,-.006,.057,.057)],'cloth','neck',n=24,cap=False,arc=(18,342))
+    loft(g,[(h+.500,0,-.012,.066,.062),(h+.545,0,-.010,.056,.054),(h+.600,0,-.006,.053,.053),(h+.634,0,-.006,.057,.057)],'cloth','neck',n=24,cap=False)
     loft(g,[(h+.455,0,-.010,.122,.092),(h+.53,0,-.022,.110,.098),(h+.600,0,-.044,.128,.116)],'leather','chest',n=34,arc=(56,304),fold=(3,.03)); loft(g,[(h+.455,0,-.010,.116,.087),(h+.53,0,-.022,.104,.092),(h+.596,0,-.044,.122,.110)],'red','chest',n=34,arc=(56,304),flip=True)
-    tube(g,[(.0545*math.sin(t)*1.05,h+.634,-.006+.057*math.cos(t)) for t in np.radians(np.linspace(18,342,25))],.0036,'gold','neck',5); tube(g,[(( .129)*math.sin(t),h+.601,-.044+.117*math.cos(t)) for t in np.radians(np.linspace(57,303,31))],.0042,'gold','chest',5)
+    tube(g,[(.0545*math.sin(t)*1.05,h+.634,-.006+.057*math.cos(t)) for t in np.radians(np.linspace(0,360,25))],.0036,'gold','neck',5); tube(g,[(( .129)*math.sin(t),h+.601,-.044+.117*math.cos(t)) for t in np.radians(np.linspace(57,303,31))],.0042,'gold','chest',5)
     # Langer Mantel: vorn offen, hinten geschlitzt, Goldsaum
     M=[(h+.13,0,0,.116,.092),(h+.02,0,-.004,.160,.128),(h-.12,0,-.006,.196,.160),(h-.36,0,-.006,.240,.198),(h-.62,0,.012,.280,.220),(h-.82,0,.018,.302,.236)]
     for a0,a1 in((42,177),(183,318)):
@@ -74,12 +74,15 @@ def jaegerin():
     pauld(g,J,'L','steel',3,.088,'gold')
     # Haar: Kappe unter dem Hut, Straehnen, Stirnlocken, dicker Zopf ueber den Ruecken
     kopf=lambda p:{'head':1.} if p[1]>h+.60 else {'chest':1.}
-    loft(g,[(h+.86,0,-.012,.076,.092),(h+.78,0,-.018,.085,.103),(h+.70,0,-.030,.082,.096),(h+.62,0,-.046,.066,.074),(h+.575,0,-.060,.040,.044)],'kupfer','head',n=28,arc=(64,296),fold=(15,.045,.5),hem=.03)
-    for k in range(44):
-        t=math.radians(66+228*k/43+R_.uniform(-3,3)); d=R_.uniform(-.003,.006); q=t+(math.pi-t)*.35; tube(g,[((.077+d)*math.sin(t),h+.825,-.014+(.092+d)*math.cos(t)),((.088+d)*math.sin(t),h+.74,-.022+(.104+d)*math.cos(t)),((.076+d)*math.sin(q),h+.665,-.038+(.088+d)*math.cos(q)),(.030*math.sin(q),h+.600,-.108)],[.005,R_.uniform(.006,.010),R_.uniform(.006,.009),.005],'kupfer','head',6)
-    for i in(-1,1):
-        for q in range(9):
-            f=q/8; dx=.016*f-.004+R_.uniform(-.002,.002); dz=.022-.060*f; l=(.26-.07*f)*R_.uniform(.8,1.1); w1=R_.uniform(-.006,.008); tube(g,[(i*(.060+dx),h+.822,.050+dz),(i*(.073+dx),h+.775,.054+dz),(i*(.074+dx+w1),h+.80-l*.42,.058+dz),(i*(.068+dx),h+.80-l*.66,.066+dz),(i*(.076+dx+w1),h+.80-l*.86,.070+dz),(i*(.066+dx),h+.80-l,.062+dz)],[.0035,.0062,.0066,.0058,.0040,.0007],'kupfer','head',6)
+    loft(g,[(h+.86,0,-.012,.074,.090),(h+.78,0,-.018,.082,.100),(h+.70,0,-.030,.078,.092),(h+.62,0,-.046,.062,.070),(h+.575,0,-.060,.038,.042)],'kupfer','head',n=22,arc=(66,294)); Mk=(0,-.03,h+.76)
+    for lage,(n,ab) in enumerate(((19,.0),(14,.008))):   # nach hinten in den Zopf gekaemmt, jede Straehne mit eigenem Schwung
+        for k in range(n):
+            t=math.radians(64+232*(k+.5*lage)/(n-1+lage)+R_.uniform(-3,3)); sw=R_.uniform(.04,.10)*R_.choice((-1,1)); zu=math.pi-t; q=lambda f,r,y:(r*math.sin(t+zu*f+sw),h+y,-.014-.030*f+r*1.18*math.cos(t+zu*f+sw))
+            locke(g,[(.074*math.sin(t),h+.845,-.012+.090*math.cos(t)),q(0,.086+ab,.790),q(.14,.090+ab,.735),q(.36,.080+ab,.680),q(.66,.056+ab,.632),(.014*math.sin(t),h+.590,-.112)],R_.uniform(.012,.017),.0065,'kupfer2' if R_.random()<.3 else 'kupfer','head',Mk)
+    for i in(-1,1):   # weiche Locken vor den Ohren
+        for q in range(6):
+            f=q/5; l=(.30-.09*f)*R_.uniform(.88,1.1); ph=R_.uniform(-.5,.5); wl=lambda u:.013*math.sin(u*7.5+ph+f)*u
+            locke(g,[(i*(.056+.014*f),h+.830,.056-.055*f)]+[(i*(.070+.013*f+wl(u)+.010*u),h+.80-l*u,.062-.058*f+.010*math.cos(u*7+ph)*u+.012*u) for u in(.12,.34,.56,.78,1.)],.0105,.0060,'kupfer2' if q%3==1 else 'kupfer','head' if q>2 else kopf,(0,-.01,h+.7),sub=3)
     zl=[(0,h+.615,-.100),(.020,h+.52,-.150),(.050,h+.40,-.168),(.070,h+.27,-.160),(.078,h+.13,-.158),(.080,h-.02,-.172)]; Zk=cr([(i,*p) for i,p in enumerate(zl)],7)[:,1:]; zw=bl([(h+.62,'head'),(h+.50,'chest'),(h+.26,'chest'),(h+.10,'spine')]); n=len(Zk)
     for q in range(3): tube(g,[Zk[i]+np.array((.0165*math.sin(i*.95+q*2.094),0,.0110*math.sin(2*(i*.95+q*2.094))))*(1-.45*i/n) for i in range(n)],[.0150*(1-.42*i/n) for i in range(n)],'kupfer',zw,7)
     for i,r in((3,.030),(int(n*.55),.026),(n-4,.021)): a=Zk[min(i+1,n-1)]-Zk[i-1]; a=a/np.linalg.norm(a); tube(g,[Zk[i]-a*.010,Zk[i]+a*.010],r,'gold',zw,10); ball(g,Zk[i]+np.array((.022,-.012,-.012)),.0105,'gold',zw,8,5)

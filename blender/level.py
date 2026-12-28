@@ -299,7 +299,8 @@ for j in range(9):
     t=j/8*1.5
     for i in range(49): a=i*2*math.pi/48; r=(RR+.1)*math.cos(t); V.append((r*math.sin(a),Y+15+11.2*math.sin(t),CZ+r*math.cos(a)))
 G().add(V,[(j*49+i,(j+1)*49+i,(j+1)*49+i+1,j*49+i+1) for j in range(8) for i in range(48)],'wall'); quad('wall',(-3.4,Y,-150.2),(0,0,-3),(0,9,0)); quad('wall',(3.4,Y,-153.2),(0,0,3),(0,9,0)); quad('wall',(-3.4,Y+8,-153),(6.8,0,0),(0,0,2.8))
-lathe('wall',0,CZ,[(-8,24),(20,24),(26,24)],24,cap=False); lathe('stone',0,CZ,[(25.4,24),(26,24.8),(26.5,24.8)],24,cap=False); lathe('roof',0,CZ,[(26.4,25),(33,20),(42,11),(54,3.5),(66,.1)],24,sub=2,cap=False)
+lathe('wall',0,CZ,[(-8,24),(20,24),(26,24)],24,cap=False); # danach tuer.py laufen lassen: vor dem Durchgang wird diese Mauer aufgeschnitten
+lathe('stone',0,CZ,[(25.4,24),(26,24.8),(26.5,24.8)],24,cap=False); lathe('roof',0,CZ,[(26.4,25),(33,20),(42,11),(54,3.5),(66,.1)],24,sub=2,cap=False)
 # Orgel
 oz=CZ-17.6; box('wood',-7.5,Y,oz-2.2,7.5,Y+2.2,oz+1.2,c=False,bev=.06,st=1.); box('gold',-7.6,Y+2.15,oz-2.2,7.6,Y+2.35,oz+1.3,c=False,bev=.05); box('wood',-1.6,Y+.0,oz+1.2,1.6,Y+1.15,oz+2.1,c=False,bev=.04); box('wax',-1.4,Y+1.15,oz+1.35,1.4,Y+1.2,oz+1.95,c=False); cyl(0,oz,0.1,Y,Y+1)
 for x,rz in((-6,3),(-3,3),(0,3.6),(3,3),(6,3)): cyl(x,oz-.2,rz*.62,Y,Y+5)

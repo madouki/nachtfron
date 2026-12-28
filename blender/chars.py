@@ -298,17 +298,24 @@ def _per(K,p):
 LAUF=dict(th=[(0,-33),(.10,-23),(.22,0),(.34,23),(.46,24),(.60,-4),(.74,-40),(.87,-50)],kn=[(0,20),(.10,40),(.22,32),(.34,17),(.46,50),(.60,96),(.74,90),(.87,50)],fu=[(0,4),(.10,-17),(.22,-31),(.34,6),(.46,26),(.60,16),(.74,2),(.87,-6)])
 SPRINT=dict(th=[(0,-40),(.09,-28),(.20,0),(.31,28),(.43,30),(.58,-6),(.72,-54),(.87,-64)],kn=[(0,26),(.09,44),(.20,34),(.31,16),(.43,56),(.58,116),(.72,108),(.87,58)],fu=[(0,10),(.09,-15),(.20,-30),(.31,14),(.43,32),(.58,20),(.72,4),(.87,-4)])
 GEHEN=dict(th=[(0,-24),(.14,-17),(.34,2),(.50,18),(.62,15),(.75,-10),(.88,-26)],kn=[(0,6),(.14,19),(.34,10),(.50,12),(.62,40),(.75,56),(.88,28)],fu=[(0,2),(.14,-3),(.34,-13),(.50,-22),(.62,8),(.75,6),(.88,-4)])
-def gang(B,X,n,frames,lean,bob,tief,dreh,roll,seit,armL,armR,ell,nick,lag=.05,hink=0,wank=0):
+def gang(B,X,n,frames,lean,bob,tief,dreh,roll,seit,armL,armR,ell,nick,lag=.05,hink=0,wank=0,brust=1.25,bein=0.,quer=0.,wurf=0.):
+    # brust: Gegendrehung der Schultern, bein: Beine bleiben trotz Hueftdrehung geradeaus, quer: Arme vor den Koerper, wurf: Ellbogen klappt vorn zu und oeffnet hinten
     K=[]
     for i in range(n+1):
         f=i/n; q=dict(B); w=2*math.pi*f; s,c=math.cos(w-.35),math.sin(w-.35) # s=1: linkes Bein vorn
         for S,ph,v in(('L',f,1),('R',f+.5+hink*.06,-1)): m=1-hink*.45 if S=='R' else 1; q['thigh'+S]=(_per(X['th'],ph)*m+hink*7*(S=='R')-lean*.4,0,(2.5+hink*3*(S=='R'))*v); q['shin'+S]=(max(3,_per(X['kn'],ph)*(1-hink*.4 if S=='R' else 1)),0,0); q['foot'+S]=(_per(X['fu'],ph)+hink*8*(S=='R'),-hink*14*(S=='R'),0)
         z=math.cos(2*w-1.45) # tiefster Punkt kurz nach dem Aufsetzen
-        hy=-dreh*s; cs,ss=math.cos(w-.35-lag*6.28),math.sin(w-.35-lag*6.28); sy=dreh*.55*cs; cy=dreh*1.25*cs
+        hy=-dreh*s; cs,ss=math.cos(w-.35-lag*6.28),math.sin(w-.35-lag*6.28); sy=dreh*.55*cs; cy=dreh*brust*cs
+        for S in 'LR': t=q['thigh'+S]; q['thigh'+S]=(t[0],-hy*bein,t[2])
         q['hips']=(lean*.4+nick*.5*z,hy,roll*math.sin(w+.3)+wank*math.sin(w)); b=B.get('spine',(0,0,0)); q['spine']=(b[0]+lean*.32-nick*.4*z,b[1]+sy,-roll*.7*math.sin(w+.1)+wank*.8*math.sin(w-.7)); b=B.get('chest',(0,0,0)); q['chest']=(b[0]+lean*.28-nick*.6*z,b[1]+cy,-roll*.5*math.sin(w))
         b=B.get('head',(0,0,0)); q['head']=(b[0]-lean*.5+nick*.7*z,b[1]-(hy+sy+cy)*(.9 if not wank else .4),roll*.25*math.sin(w)-wank*1.3*math.sin(w-1.4))
         a=math.cos(w-.35-lag*9); b=B['armL']; q['armL']=(b[0]+armL*a,b[1],b[2]+3*z); b=B['foreL']; q['foreL']=(b[0]+ell*a,b[1],b[2]); b=B['armR']; q['armR']=(b[0]-armR*a,b[1]-4*a,b[2]-3*z); b=B['foreR']; q['foreR']=(b[0]-ell*.6*a+4*z,b[1],b[2]); b=B['handR']; q['handR']=(b[0]+armR*.45*a,b[1],b[2])
-        L=B.get('loc',(0,-.03,0)); q['loc']=(seit*math.sin(w+.2),L[1]+.03-tief-bob*z-hink*.035*math.sin(w+.4),0); K.append((frames/30*f,q))
+        L=B.get('loc',(0,-.03,0)); q['loc']=(seit*math.sin(w+.2),L[1]+.03-tief-bob*z-hink*.035*math.sin(w+.4),0); 
+        if quer or wurf:
+            v,r=max(0,a),max(0,-a); e=math.cos(w-.35-lag*9-.55)   # Unterarm laeuft dem Oberarm nach
+            t=q['armL']; q['armL']=(t[0],t[1]-quer*v,t[2]+quer*.42*r); t=q['armR']; q['armR']=(t[0],t[1]+quer*r,t[2]-quer*.42*v)
+            t=q['foreL']; q['foreL']=(t[0]-wurf*e,t[1]-quer*.5*v,t[2]); t=q['foreR']; q['foreR']=(t[0]+wurf*.7*e,t[1]+quer*.5*r,t[2])
+        K.append((frames/30*f,q))
     return K
 def mal(X,t,k,f=1,off=0): return dict(th=[(p,v*t+off) for p,v in X['th']],kn=[(p,v*k) for p,v in X['kn']],fu=[(p,v*f) for p,v in X['fu']])
 def stehen(I,frames=108,n=18,m=1.):
@@ -347,7 +354,7 @@ def hero_clips():
     st=P(G,hips=(10,0,0),spine=(28,0,0),chest=(24,0,0),head=(24,0,0),armL=(-14,0,20),foreL=(-24,0,0),armR=(-14,0,-20),foreR=(-20,0,0),handR=(20,0,0),thighL=(-46,0,6),shinL=(64,0,0),thighR=(-8,0,-6),shinR=(48,0,0),loc=(0,-.24,0))
     dd=P(st,hips=(76,0,0),spine=(8,0,0),chest=(4,0,0),head=(-14,30,0),thighL=(4,0,8),shinL=(12,0,0),thighR=(10,0,-8),shinR=(6,0,0),footL=(50,0,0),footR=(50,0,0),armL=(-130,0,24),foreL=(-30,0,0),armR=(-100,0,-40),foreR=(-20,0,0),handR=(60,0,0),loc=(0,-.86,.35))
     I2=P(I,spine=(6,-6,0),chest=(7,-10,0),head=(-7,24,0),armR=(-30,0,-15),loc=(0,-.042,0))
-    C=dict(idle=stehen(I),walk=gang(P(G,hips=(0,0,0),spine=(4,-4,0),chest=(4,-4,0),head=(-6,8,0)),GEHEN,20,30,5,.012,.045,6,2.2,.018,15,7,-6,1.0),run=gang(P(R,foreL=(-80,0,0),foreR=(-62,0,0),armR=(-8,0,-18)),LAUF,18,18,15,.034,.075,10,3.2,.014,40,24,-20,2.2),sprint=gang(P(R,foreL=(-88,0,0),foreR=(-58,0,0),armR=(6,0,-20),handR=(80,12,0)),SPRINT,16,16,27,.042,.095,13,3.6,.010,54,32,-24,2.8),
+    C=dict(idle=stehen(I),walk=gang(P(G,hips=(0,0,0),spine=(4,-4,0),chest=(4,-4,0),head=(-6,8,0)),GEHEN,20,30,5,.014,.045,10,4.0,.024,22,13,-7,1.6,brust=1.45,bein=.75,quer=7,wurf=5),run=gang(P(R,foreL=(-80,0,0),foreR=(-62,0,0),armR=(-8,0,-18)),LAUF,18,18,14,.038,.075,17,6.0,.020,50,38,-10,3.0,brust=1.75,bein=.8,quer=16,wurf=17),sprint=gang(P(R,foreL=(-88,0,0),foreR=(-58,0,0),armR=(6,0,-20),handR=(80,12,0)),SPRINT,16,16,26,.046,.095,20,6.0,.015,64,48,-12,3.4,brust=1.75,bein=.8,quer=18,wurf=20),
       l1=[(0,I),(.24,wu1),(.33,m1),(.42,s1),(.56,e1),(.85,I)],l2=[(0,e1),(.18,P(e1,armR=(-60,62,-4),loc=(0,-.08,.04))),(.29,m2),(.38,s2),(.52,s2),(.82,I)],l3=[(0,s2),(.28,up),(.42,dn),(.62,dn),(1.0,I)],
       heavy=[(0,I),(.42,th0),(.56,th1),(.8,th1),(1.15,I)],charge=[(0,I),(.42,th0),(1.4,P(th0,loc=(0,-.17,-.1)))],roll=[(0,P(R,spine=(30,0,0),loc=(0,-.2,0),thighL=(-60,0,0),shinL=(70,0,0),thighR=(-20,0,0),shinR=(60,0,0))),(.12,T(70)),(.24,T(180)),(.36,T(290)),(.46,T(356)),(.62,P(R,hips=(360,0,0),spine=(18,0,0),loc=(0,-.14,0),thighL=(-46,0,0),shinL=(60,0,0)))],
       heal=[(0,R),(.35,drink),(.9,P(drink,head=(-30,0,0))),(1.25,R)],bell=[(0,I),(.45,ring0),(.62,ring1),(.95,ring1),(1.3,I)],hit=[(0,I),(.09,hit),(.2,hit),(.45,I)],stagger=[(0,hit),(.35,st),(1.3,P(st,spine=(32,0,0))),(1.7,I)],death=[(0,hit),(.45,kn),(.9,P(kn,spine=(34,0,0),chest=(26,0,0),head=(30,0,0))),(1.35,dd),(1.4,dd)],rest=[(0,R),(.7,kn),(2.4,P(kn,spine=(17,0,0)))],crit=[(0,I),(.25,th0),(.4,th1),(.95,th1),(1.15,wu1),(1.35,s1),(1.7,I)])

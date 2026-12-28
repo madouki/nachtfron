@@ -2,7 +2,7 @@
 import sys,math,numpy as np
 sys.argv=[a for a in sys.argv if a!='hero']+['_']; import chars as C; from chars import *
 from skimage.measure import marching_cubes; import fast_simplification as FS
-C.MATS['haut']=((.36,.205,.135),0,.6); C.MATS['farbe']=((.03,.08,.13),0,.7); C.MATS['maehne']=((.05,.035,.026),0,.8); C.MATS['fell']=((.11,.085,.065),0,.95)
+C.MATS['haut']=((.36,.205,.135),0,.6); C.MATS['farbe']=((.03,.08,.13),0,.7); C.MATS['maehne']=((.05,.035,.026),0,.8); C.MATS['blue2']=((.10,.20,.27),0,.4); C.MATS['maehne2']=((.13,.075,.042),0,.8); C.MATS['fell']=((.11,.085,.065),0,.95)
 def ell(b,c,r): c=np.array(c,float); r=np.array(r,float); return b,lambda p:(lambda k0,k1:k0*(k0-1)/np.maximum(k1,1e-6))(np.linalg.norm((p-c)/r,axis=-1),np.linalg.norm((p-c)/r**2,axis=-1))
 def keg(b,a,e,r0,r1):
     a=np.array(a,float); e=np.array(e,float); d=e-a; L=d@d
@@ -23,7 +23,8 @@ def form(g,Pr,mi,ma,res,ziel,k=.016,minus=(),farbe=None,mat='haut',fm='farbe',us
         w={}; [w.__setitem__(Pr[j][0],w.get(Pr[j][0],0)+W[i,j]) for j in range(len(Pr)) if W[i,j]>.03]; t=sum(sorted(w.values())[-4:]); w=dict(sorted(w.items(),key=lambda q:-q[1])[:4]); ws.append({a:float(b/t) for a,b in w.items()})
     e=.002; n=np.stack([feld(V+np.eye(3)[i]*e)-feld(V-np.eye(3)[i]*e) for i in range(3)],1); a,b,c=V[F[:,0]],V[F[:,1]],V[F[:,2]]
     if (np.cross(b-a,c-a)*n[F[:,0]]).sum()<0: F=F[:,::-1]
-    xc=(mi[0]+ma[0])/2; uv=[(abs(math.atan2(p[0]-xc,p[2]+.02))*.32*us,p[1]*1.5*us) for p in V]; mid=(a+b+c)/3; M=np.array([bool(farbe and farbe(q)) for q in mid]); lk={tuple(np.round(v,6)):w for v,w in zip(V,ws)}; fw=lambda p:lk[tuple(np.round(np.array(p,float),6))]
+    xc=(mi[0]+ma[0])/2; rr=(ma[0]-mi[0])*.32; uv=[(abs(math.atan2(p[0]-xc,p[2]+.02))*rr*.55*us,p[1]*.55*us) for p in V]   # gleiches Mass in beide Richtungen, sonst sieht Haut nach Holz aus
+    mid=(a+b+c)/3; M=np.array([bool(farbe and farbe(q)) for q in mid]); lk={tuple(np.round(v,6)):w for v,w in zip(V,ws)}; fw=lambda p:lk[tuple(np.round(np.array(p,float),6))]
     for m,sel in((mat,~M),(fm,M)):
         if sel.any(): g.add([tuple(v) for v in V],[tuple(int(x) for x in q) for q in F[sel]],m,uv,fw)
 def strich(g,Pr,weg,r,w,richt):   # Farbstrich: von aussen auf die Haut gelotet
@@ -39,7 +40,16 @@ def strich(g,Pr,weg,r,w,richt):   # Farbstrich: von aussen auf die Haut gelotet
 def fell(g,P,w,n,l,r,seed,mat='fell',zug=(0,-.6,0)):   # Zotteln: P liefert Ort und Richtung
     R=np.random.default_rng(seed)
     for _ in range(n):
-        o,d=P(R); o=np.array(o); d=np.array(d,float); d/=np.linalg.norm(d); L=l*R.uniform(.7,1.3); m=o+d*L*.5+np.array(zug)*L*.12; e=o+d*L*.8+np.array(zug)*L*.62; tube(g,[o-d*.012,m,e],[r*R.uniform(.8,1.2),r*.8,.001],mat,w,4,False)
+        o,d=P(R); o=np.array(o); d=np.array(d,float); d/=np.linalg.norm(d); L=l*R.uniform(.7,1.3); mt='maehne2' if mat=='fell' and R.random()<.34 else mat; m=o+d*L*.5+np.array(zug)*L*.12; e=o+d*L*.8+np.array(zug)*L*.62; tube(g,[o-d*.012,m,e],[r*R.uniform(.8,1.2),r*.8,.001],mt,w,4,False)
+def locke(g,P,br,di,mat,w,mitte,n=6,sub=3):   # flache, spitz zulaufende Haarstraehne, liegt mit der breiten Seite am Kopf; mitte: Kopfachse (x,z)
+    P=np.array(P,float); Q=cr(P,sub); L=len(Q); V=[];U=[];F=[];d=0
+    for i in range(L):
+        f=i/(L-1); t=Q[min(i+1,L-1)]-Q[max(i-1,0)]; t/=np.linalg.norm(t)+1e-9; a=np.array((Q[i][0]-mitte[0],.25*max(0,Q[i][1]-mitte[2]),Q[i][2]-mitte[1])); a=a-t*(a@t); a/=np.linalg.norm(a)+1e-9; s=np.cross(t,a)
+        k=min(1,.45+f*2.2)*(1-f**2.6)+.02; d+=np.linalg.norm(Q[i]-Q[i-1]) if i else 0
+        for j in range(n): b=2*math.pi*j/n; V.append(Q[i]+a*math.cos(b)*di*k+s*math.sin(b)*br*k); U.append((j/n*.05,d))
+    for i in range(L-1):
+        for j in range(n): F.append((i*n+j,i*n+(j+1)%n,(i+1)*n+(j+1)%n,(i+1)*n+j))
+    F.append(tuple(range(n))[::-1]); F.append(tuple((L-1)*n+j for j in range(n))); g.add(V,F,mat,U,w)
 def barbar():
     J,h=rig(sh=.245); g=Geo(); o=J['weapon'][1]
     for n in('wA','wB','wC','wD'): J[n]=('weapon',o)
@@ -58,15 +68,20 @@ def barbar():
     K=[ell('head',(0,h+.785,-.014),(.080,.092,.102)),ell('head',(0,h+.700,.022),(.062,.062,.070)),ell('head',(0,h+.655,.050),(.040,.028,.036)),keg('head',(-.040,h+.775,.076),(.040,h+.775,.076),.0145,.0145),keg('head',(0,h+.768,.090),(0,h+.716,.116),.0095,.0155),keg('neck',(0,h+.52,-.014),(0,h+.67,.0),.070,.062),keg('head',(-.020,h+.680,.086),(.020,h+.680,.086),.0085,.0085)]
     for s in(1,-1): K+=[ell('head',(s*.048,h+.722,.062),(.024,.019,.024)),ell('head',(s*.082,h+.735,-.006),(.010,.029,.018)),ell('head',(s*.013,h+.714,.105),(.010,.008,.010)),keg('neck',(s*.022,h+.525,.050),(s*.056,h+.67,-.012),.017,.020)]
     aug=[(ell('',(s*.0315,h+.747,.104),(.019,.012,.016))[1],.010) for s in(1,-1)]
-    form(g,K,(-.11,h+.545,-.14),(.11,h+.895,.145),.0052,3400,.0065,aug,lambda p:p[2]>.035 and (h+.732<p[1]<h+.763 and abs(p[0])<.085 or (.036<abs(p[0])<.050 and h+.690<p[1]<h+.735)))
-    for s in(1,-1): ball(g,(s*.0315,h+.746,.0835),(.0135,.0085,.0095),'bone','head',9,6); ball(g,(s*.0305,h+.746,.0915),(.0050,.0056,.0028),'glow','head',7,5)
+    form(g,K,(-.11,h+.545,-.14),(.11,h+.895,.145),.0050,4200,.0058,aug)
+    for s in(1,-1):
+        ball(g,(s*.0310,h+.7465,.0810),(.0130,.0080,.0095),'rag','head',10,7); ball(g,(s*.0305,h+.7465,.0878),(.0066,.0070,.0040),'blue2','head',9,6); ball(g,(s*.0305,h+.7465,.0908),(.0032,.0038,.0022),'black','head',7,5)
+        tube(g,[(s*.0130,h+.7500,.0885),(s*.022,h+.7560,.0915),(s*.035,h+.7565,.0880),(s*.0470,h+.7495,.0755)],[.0030,.0052,.0052,.0026],'haut','head',7); tube(g,[(s*.0125,h+.7478,.0905),(s*.022,h+.7528,.0940),(s*.035,h+.7530,.0900),(s*.0475,h+.7470,.0770)],[.0012,.0022,.0022,.0010],'black','head',5)
+    # Zwei Streifen Kriegsbemalung quer ueber die linke Gesichtshaelfte
+    for x0,y0,y1,r in((.024,.800,.700,.0062),(.043,.792,.704,.0048)): strich(g,K,[(x0+.012*f,h+y0+(y1-y0)*f,0) for f in np.linspace(0,1,9)],r,'head',lambda o:(o[0]*4,0,1))
     # Arme und Beine
     for s,S in((1,'L'),(-1,'R')):
         x,y,_=J['arm'+S][1]; ye=J['fore'+S][1][1]; yh=J['hand'+S][1][1]; A,B='arm'+S,'fore'+S
         Q=[ell(A,(x+s*.014,y+.002,0),(.082,.094,.088)),keg(A,(x-s*.055,y+.005,0),(x,y-.02,0),.060,.055),keg(A,(x,y,0),(x,ye+.02,0),.050,.040),ell(A,(x-s*.004,y-.148,.030),(.053,.085,.053)),ell(A,(x+s*.004,y-.135,-.030),(.052,.098,.050)),ell(B,(x,ye,-.004),(.043,.040,.046)),keg(B,(x,ye,0),(x,yh+.01,0),.044,.030),ell(B,(x+s*.016,ye-.070,.012),(.047,.088,.047)),ell(B,(x-s*.012,ye-.080,-.010),(.036,.080,.036))]
         ring=(lambda p:any(abs(p[1]-(y-q)-.018*math.sin(6*math.atan2(p[2],p[0]-x)))<.0085 for q in(.175,.205))) if S=='R' else None
         form(g,Q,(x-.155,yh-.01,-.13),(x+.155,y+.12,.13),.0072,3300,.0075)
-        if S=='R': [strich(g,Q,[(x+.001*math.sin(t),y-v-.016*math.sin(3*t),.001*math.cos(t)) for t in np.linspace(0,2*math.pi,25)],.0065,A,lambda o:(o[0]-x,0,o[2])) for v in(.165,.200)]; hand(g,J,S,'haut',1.14)
+        if S=='R': [strich(g,Q,[(x+.001*math.sin(t),y-v-.016*math.sin(3*t),.001*math.cos(t)) for t in np.linspace(0,2*math.pi,25)],.0065,A,lambda o:(o[0]-x,0,o[2])) for v in(.165,.200)]
+        hand(g,J,S,'haut',1.14)
         X=J['thigh'+S][1][0]; yk=J['shin'+S][1][1]; A,B='thigh'+S,'shin'+S
         Q=[keg(A,(X*.86,h-.05,0),(X,yk+.03,0),.080,.060),ell(A,(X+s*.018,h-.27,.030),(.048,.130,.052)),ell(A,(X-s*.028,yk+.095,.026),(.034,.060,.036)),ell(A,(X,h-.22,-.034),(.060,.160,.052)),ell(B,(X,yk,.014),(.050,.046,.052)),keg(B,(X,yk,0),(X,.12,0),.054,.036),ell(B,(X+s*.010,yk-.130,-.030),(.050,.105,.046))]
         form(g,Q,(X-.14,.08,-.13),(X+.14,h+.08,.13),.0088,2200,.012)
@@ -124,12 +139,20 @@ def barbar():
     tube(g,[(-.150,h+.505,.070),(-.06,h+.478,.108),(.06,h+.478,.108),(.150,h+.505,.070)],.007,'dark','chest',5)
     # Dunkle Maehne, zur Seite und nach hinten geworfen, kurzer Vollbart, eine graue Straehne, zwei schmale Kriegerzoepfe
     R_=np.random.default_rng(11); kopf=lambda p:{'head':1.} if p[1]>h+.60 else {'head':.5,'chest':.5}
-    loft(g,[(h+.893,0,-.020,.018,.020),(h+.880,0,-.020,.060,.072),(h+.835,0,-.024,.086,.103),(h+.765,0,-.040,.086,.094),(h+.68,0,-.058,.072,.078),(h+.60,0,-.072,.058,.056)],'maehne','head',n=26,arc=(50,310),fold=(9,.05,.3))
-    ball(g,(0,h+.838,-.026),(.086,.088,.104),'maehne','head',18,8,lo=5)
-    for k in range(52):
-        t=math.radians(R_.uniform(60,300)); l=R_.uniform(.20,.36); s_,c_=math.sin(t),math.cos(t); b=R_.uniform(-.25,.25); q=t+b; m='hair' if k in(7,8) else 'maehne'; tube(g,[(.026*s_,h+.920,-.018+.030*c_),(.090*s_,h+.846,-.024+.108*c_),(.104*math.sin(q),h+.735,-.040+.112*math.cos(q)),(.122*math.sin(q),h+.80-l*.75,-.070+.112*math.cos(q)),(.112*math.sin(q+b),h+.80-l,-.078+.120*math.cos(q+b))],[.008,R_.uniform(.012,.020),R_.uniform(.013,.021),R_.uniform(.009,.014),.001],m,kopf,5,False)
-    for k in range(15):   # Stirnhaar: vom Ansatz nach hinten und zur Seite
-        a=(k-7)/7; e=R_.uniform(-.006,.006); tube(g,[(.056*a,h+.834+e-.014*a*a,.077-.030*a*a),(.060*a+.004,h+.872+e,.064-.028*a*a),(.068*a+.008,h+.915-.030*a*a,.008),(.078*a+.006,h+.900-.034*a*a,-.070)],[.0035,.0125,.015,.010],'maehne','head',5,False)
+    loft(g,[(h+.884,0,-.020,.020,.024),(h+.872,0,-.020,.058,.070),(h+.83,0,-.024,.083,.100),(h+.765,0,-.034,.084,.094),(h+.70,0,-.046,.072,.080),(h+.63,0,-.056,.056,.052)],'maehne','head',n=22,arc=(62,298))
+    ball(g,(0,h+.832,-.024),(.084,.080,.102),'maehne','head',18,7,lo=5)
+    Mk=(0,-.03,h+.80)
+    # Seiten und Nacken: drei Lagen, unten lang, oben kuerzer, jede Straehne schwingt und die Spitzen stehen aus
+    for lage,(n,yo,lo_,hi_,ab) in enumerate(((17,.800,.30,.37,.000),(16,.845,.24,.33,.010),(14,.885,.19,.27,.019))):
+        for k in range(n):
+            t=math.radians(66+228*(k+.5*(lage%2))/(n-1+.5*(lage%2))+R_.uniform(-4,4)); l=R_.uniform(lo_,hi_)*(1-.16*abs(math.cos(t/2))); s_,c_=math.sin(t),math.cos(t); sw=R_.uniform(.10,.22)*R_.choice((-1,1)); zu=(math.pi-t)*.20
+            q=lambda f,r,o=0:(r*math.sin(t+zu*f+sw*math.sin(f*5.2)+o),h+yo-l*f,-.028-.030*f+r*1.10*math.cos(t+zu*f+sw*math.sin(f*5.2)+o))
+            locke(g,[(.052*s_,h+yo+.030,-.024+.062*c_),q(.0,.086+ab),q(.25,.098+ab),q(.52,.094+ab),q(.78,.104+ab),q(1.,.126+ab)],R_.uniform(.017,.024),R_.uniform(.007,.010),'maehne2' if R_.random()<.26 else 'maehne',kopf,Mk)
+    # Stirnhaar: vom Ansatz hochgeworfen, nach hinten und zu den Seiten
+    for lage in(0,1):
+        for k in range(13-2*lage):
+            a=(k-(6-lage))/(6-lage); e=R_.uniform(-.004,.006); hb=.016*lage; x0=.060*a*(1-.15*lage)
+            locke(g,[(x0,h+.826+.010*lage-.006*a*a,.082-.030*a*a-.012*lage),(x0*1.10+.004,h+.868+e+hb-.012*a*a,.076-.032*a*a),(x0*1.30+.006,h+.905+e+hb-.030*a*a,.020-.012*a*a),(x0*1.45+.006,h+.893+hb-.036*a*a,-.055),(x0*1.62+.005,h+.835+hb-.034*a*a,-.112+.034*a*a),(x0*1.8,h+.775,-.142+.050*a*a)],.0145,.0085,'maehne2' if (k+lage)%4==1 else 'maehne','head',Mk)
     for s in(1,-1):
         Z=[(s*.082,h+.80,.030),(s*.094,h+.71,.036),(s*.104,h+.61,.066),(s*.108,h+.53,.100)]
         for q in(0,1): tube(g,[(x+.0055*math.cos(i*2.2+q*3.14),y_,z+.0055*math.sin(i*2.2+q*3.14)) for i,(x,y_,z) in enumerate([tuple(a[d]+(b[d]-a[d])*f for d in range(3)) for a,b in zip(Z,Z[1:]) for f in(0,.33,.66)]+[Z[-1]])],.0078,'maehne',lambda p:{'head':1.} if p[1]>h+.62 else {'chest':1.},5)
