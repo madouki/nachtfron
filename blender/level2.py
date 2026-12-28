@@ -191,6 +191,44 @@ def bellat(x,y,z,s,mat='gold'):
     for t,r in((-.2,.33),(-.9,.52)): lathe(mat,x,z,[(y+(t-.03)*s,r*s),(y+t*s,(r+.03)*s),(y+(t+.03)*s,r*s)],24,cap=False)
     ball(G(),(x,y-1.05*s,z),.10*s,'iron',None,9,6); tub('iron',[(x,y-1.0*s,z),(x,y,z)],.025*s,5)
 def lava(x0,z0,x1,z1,y,st=1.): quad('lava',(x0,y,z1),(x1-x0,0,0),(0,0,z0-z1),st)
+def spitz(t): return arcy(t,1.)/math.sqrt(3)   # Spitzbogen, Breite -1..1, Hoehe 0..1
+def innen(V,F):   # Flaechen nach unten drehen, sonst backt das Licht von der falschen Seite
+    o=[]
+    for f in F:
+        a,b,c=(np.array(V[f[i]],float) for i in(0,1,2)); n=np.cross(b-a,c-a)
+        if np.linalg.norm(n)<1e-9: a,b,c=(np.array(V[f[i]],float) for i in(0,2,3)); n=np.cross(b-a,c-a)
+        o.append(f if n[1]<=0 else f[::-1])
+    return o
+def kreuzgrat(x0,x1,z0,z1,y,h,rippe=.12,stein=True):
+    """Ein Joch Kreuzgratgewoelbe: zwei Spitztonnen durchdringen sich, vier geschlossene Kappen, Grate ueber die Diagonalen"""
+    mx,mz,ax,az=(x0+x1)/2,(z0+z1)/2,(x1-x0)/2,(z1-z0)/2; S=7; W=[math.sin(q) for q in np.linspace(-math.pi/2,math.pi/2,13)]
+    for d in range(4):
+        V=[]
+        for i in range(S+1):
+            e=.004+.996*i/S
+            for r in W:
+                u,v=(e,r*e) if d<2 else (r*e,e); u,v=(-u,v) if d==1 else (u,-v) if d==3 else (u,v); V.append((mx+ax*u,y+h*spitz(min(abs(u),abs(v))),mz+az*v))
+        n=len(W); F=[(i*n+j,i*n+j+1,(i+1)*n+j+1,(i+1)*n+j) for i in range(S) for j in range(n-1)]; G().add(V,innen(V,F),'wall',smooth=True)
+    for k in(1,-1): tub('stone',[(mx+ax*t,y-.05+h*spitz(t),mz+az*t*k) for t in [math.sin(q) for q in np.linspace(-math.pi/2,math.pi/2,17)]],rippe,6)
+    lathe('stone',mx,mz,[(y+h-.34,.06),(y+h-.30,.22),(y+h-.18,.34),(y+h-.04,.36),(y+h+.02,.30)],12); lathe('gold',mx,mz,[(y+h-.40,.02),(y+h-.36,.10),(y+h-.30,.13)],8)
+def gurt(a,b,y,h,r=.22): a,b=np.array(a,float),np.array(b,float); tub('stone',[((a[0]+b[0])/2+(b[0]-a[0])/2*t,y-.03+h*spitz(t),(a[1]+b[1])/2+(b[1]-a[1])/2*t) for t in [math.sin(q) for q in np.linspace(-math.pi/2,math.pi/2,17)]],r,7)
+def konsole(x,y,z,s=1.): lathe('stone',x,z,[(y-.75*s,.05),(y-.6*s,.14*s),(y-.3*s,.22*s),(y-.12*s,.40*s),(y,.42*s)],10)
+def gang(a,z0,z1,y,rippen,st=1.2):   # Durchgang entlang z mit Spitztonne: Halbbreite a, Kaempfer y
+    ds=[a*math.sin(q) for q in np.linspace(-math.pi/2,math.pi/2,17)]; m=max(2,round(abs(z1-z0)/st)); V=[(d,y+arcy(d,a),z0+(z1-z0)*j/m) for j in range(m+1) for d in ds]; G().add(V,innen(V,[(j*17+i,j*17+i+1,(j+1)*17+i+1,(j+1)*17+i) for j in range(m) for i in range(16)]),'wall',smooth=True)
+    for z in rippen:
+        tub('stone',[(d*.985,y+arcy(d,a)*.985,z) for d in ds],.17,7)
+        for s in(1,-1): konsole(s*(a-.02),y+.05,z,.75)
+def masswerk(c,X,nr,a,s,sp,k=1.,mat='feuer',N=12):   # Spitzbogenfenster: Bleiglas, Mittelpfosten, zwei Lanzetten, Dreipass im Kreis. c Fusspunkt, X Breitenrichtung, nr nach innen
+    c,X,nr=(np.array(q,float) for q in(c,X,nr)); ap=arcy(0,a,k); H=sp+ap-s; P=lambda d,y,o=0:c+X*d+np.array((0,y,0))+nr*o; V=[];uv=[]
+    for d in np.linspace(-a,a,N+1):
+        for y in(s,sp+arcy(d,a,k)): V.append(P(d,y)); uv.append(((d+a)/(2*a),(y-s)/H))
+    G().add(V,[(2*i,2*i+2,2*i+3,2*i+1) for i in range(N)],mat,uv,None,False); o=.07
+    tub('stone',[P(0,s,o),P(0,sp+ap*.30,o)],.075,6)
+    for e in(-1,1): tub('stone',[P(e*a/2+d,sp-.05+arcy(d,a/2,k)*.82,o) for d in np.linspace(-a/2,a/2,11)],.065,6)
+    my=sp+ap*.56; R=.29*a; tub('stone',[P(R*math.sin(q),my+R*math.cos(q),o) for q in np.linspace(0,2*math.pi,19)],.06,6,cap=False)
+    for i in range(3): q=i*2.0944; tub('stone',[P(.45*R*math.sin(q)+.46*R*math.sin(q+w),my+.45*R*math.cos(q)+.46*R*math.cos(q+w),o) for w in np.linspace(-2.1,2.1,9)],.032,5)
+    for y in np.arange(s+.9,sp-.1,.9): tub('iron',[P(-a,y,.03),P(a,y,.03)],.022,4)
+    for e in(-1,1): tub('iron',[P(e*a/2,s,.03),P(e*a/2,sp+arcy(0,a/2,k)*.75,.03)],.016,4)
 # ---------- Schachtgrund
 zone='crypt'
 ground('floor',-7,-264,7,-250,B,1.); flo(-7,-264.6,7,-250,B); ground('wall',-7,-264,7,-250,B+9,2)
@@ -212,11 +250,18 @@ for s in(1,-1):
         candles(s*12.35,B+.7,zc-1.45,3,20,.10); candles(s*12.35,B+.7,zc+1.45,3,20,.10)
     for i in range(4):
         z=-273.7-7.5*i; x=s*5.4; box('stone',x-.9,B,z-.9,x+.9,B+.55,z+.9,c=False,bev=.06); lathe('stone',x,z,[(B+.55,.78),(B+.75,.8),(B+.9,.58),(B+3.3,.54),(B+3.5,.66),(B+4.0,.95),(B+4.2,.95)],24,fold=(8,.08)); cyl(x,z,.82,B,B+6)
-        for w in range(-3,4): tub('stone',[(x+ (w*.0),B+4.2,z)]+[(x-s*5.4*t,B+4.2+3.6*math.sin(t*1.571),z) for t in np.linspace(0,1,9)],.2,6) if w==0 else None
-        tub('stone',[(x,B+4.2,z)]+[(x+s*6.6*t,B+4.2+1.9*math.sin(t*1.571),z) for t in np.linspace(0,1,7)],.17,6)
-        if i<3: tub('stone',[(x,B+4.2+2.1*math.sin(t*math.pi),z-7.5*t) for t in np.linspace(0,1,13)],.19,6)
         torch(x-s*.62,B+2.6,z,-s,0,50) if i%2==0 else None
-N=24; ds=np.linspace(-12,12,N+1); M=16; V=[(d,B+4.4+3.7*math.sqrt(max(0,1-(d/12.2)**2)),W0+(W1-W0)*j/M) for j in range(M+1) for d in ds]; G().add(V,[(j*(N+1)+i,j*(N+1)+i+1,(j+1)*(N+1)+i+1,(j+1)*(N+1)+i) for j in range(M) for i in range(N)],'wall',smooth=True)
+Zs=[W0,-273.7,-281.2,-288.7,-296.2,W1]; Xs=[-12.,-5.4,5.4,12.]; KY,KH=B+4.2,4.0
+for z1,z0 in zip(Zs,Zs[1:]):
+    for x0,x1 in zip(Xs,Xs[1:]): kreuzgrat(x0,x1,z0,z1,KY,KH,.13 if x1-x0>8 else .11)
+    for x in(-5.4,5.4): gurt((x,z0),(x,z1),KY,KH)
+    light(0,KY+1.2,(z0+z1)/2,95,(.46,.66,1.),1.2); [light(s*8.7,KY+.9,(z0+z1)/2,48,(.95,.66,.42) if s>0 else (.46,.66,1.),.8) for s in(1,-1)]   # Streiflicht auf Kappen und Grate
+    for s in(1,-1): gurt((s*11.96,z0),(s*11.96,z1),KY,KH,.15)
+for z in Zs:
+    zz=min(W0-.04,max(W1+.04,z)); k=.15 if z in(W0,W1) else .24
+    for x0,x1 in zip(Xs,Xs[1:]): gurt((x0,zz),(x1,zz),KY,KH,k)
+    for s in(1,-1): konsole(s*11.9,KY,zz)
+    if z in(W0,W1): [konsole(s*5.4,KY,zz,1.2) for s in(1,-1)]
 for x,z,a in((-3.2,-279,.2),(3.0,-287,-.25),(-2.6,-295.5,.1)):
     box('stone',x-.75,B,z-1.35,x+.75,B+.85,z+1.35,bev=.06); box('stone',x-.85+a*.6,B+.85,z-1.45,x+.85+a*.6,B+1.02,z+1.45,c=False,bev=.05); candles(x,B+1.02,z,9,38,.4)
 for x,z in((-8.8,-276),(8.8,-291),(8.6,-268.5),(-8.6,-299)): statue(x,B,z,0 if z>-280 else math.pi*.25*(1 if x<0 else -1),1.4,1.1)
@@ -228,7 +273,9 @@ for yy,za,zb in((B,-264.,W0),(B,W1,W1-1.2),(C,-355.,-355.8)): quad('floor',(-3.,
 zone='forge'
 box('floor',-3,B-.5,-307,3,B,W1-1.2,c=False,skip='N'); flo(-3,-307,3,W1,B); steps('z',-314,-307,-3,3,C,B); box('floor',-3,C-.5,-316,3,C,-314,c=False); flo(-3,-316,3,-314,C)
 for s in(1,-1): wallx('z',-315,-305,s*3.6,1.2,C-1,B+6); torch(s*2.95,B+2.4,-308,-s,0,55); torch(s*2.95,B+.6,-312.5,-s,0,55)
-quad('wall',(-3,B+4.4,-315),(6,0,0),(0,0,10),2)
+gang(3.,-305.1,-314.5,B+2.6,(-305.5,-309.8,-314.1))
+for s in(1,-1): candles(s*2.6,B,-306.2,5,30,.16)
+light(0,B+5.4,-309.8,60,(1,.55,.26),.5); chainv(0,-309.8,B+5.0,B+7.5,.05); bellat(0,B+5.0,-309.8,.55)
 F0,F1=-315.6,-354.
 def pf(x0,z0,x1,z1): ground('floor',x0,z0,x1,z1,C,1.2); flo(x0,z0,x1,z1,C)
 pf(-17,-321,17,F0); pf(-17,F1-1,17,-349); pf(-6.5,-349,6.5,-321); pf(-17,-349,-11,-321); pf(11,-349,17,-321); pf(-11,-337,-6.5,-333.4); pf(6.5,-337,11,-333.4)
@@ -241,9 +288,9 @@ for x0,x1 in((-11,-6.5),(6.5,11)):
         for xx in(x0,x1): box('stone',xx-.16,C,za,xx+.16,C+.16,zb,c=False,bev=.04)
 for s in(1,-1):
     wallx('z',F1,F0,s*17.6,1.2,C-1,C+14,[(-326-8.5*i,1.9,C+2.2,C+4.4) for i in range(3)]); 
-    for i in range(3): quad('lava',(s*18.0,C+2.2,-326-8.5*i+(1.9 if s>0 else -1.9)),(0,0,-3.8 if s>0 else 3.8),(0,5.6,0),1.2)
+    for i in range(3): masswerk((s*17.6,0,-326-8.5*i),(0,0,1),(-s,0,0),1.9,C+2.2,C+4.4); light(s*16.4,C+4.8,-326-8.5*i,70,(1,.50,.18),.8)
     for z in(-321.7,-330.2,-338.7,-347.2): box('stone',s*16.0,C,z-.6,s*17.1,C+13,z+.6,bev=.05); garg(s*15.9,C+9.4,z,-s*1.571,1.2); lathe('stone',s*16.0,z,[(C+8.8,.4),(C+9.3,.8),(C+9.45,.8)],10)
-wallx('x',-17.6,-3.,F0+.6,1.2,C-1,C+14); wallx('x',3.,17.6,F0+.6,1.2,C-1,C+14); quad('wall',(-3,B+4.4,F0),(6,0,0),(0,C+14-B-4.4,0)); quad('wall',(3,B+4.4,F0-.02),(-6,0,0),(0,C+14-B-4.4,0)); wallx('x',-17.6,17.6,F1-1,1.6,C-1,C+14,[(0,2.7,C,C+4.0)])
+wallx('x',-17.6,17.6,F0+.6,1.2,C-1,C+14,[(0,3.0,C-1,B+2.6)]); wallx('x',-17.6,17.6,F1-1,1.6,C-1,C+14,[(0,2.7,C,C+4.0)])
 quad('wall',(-18,C+13.97,F1-1.6),(36,0,0),(0,0,F0-F1+2.6),2.4)
 for z in(-322,-330.5,-339,-347.5): tub('stone',[(d,C+7.5+6.2*math.sqrt(max(0,1-(d/17)**2)),z) for d in np.linspace(-17,17,25)],.34,7)
 # Giesstiegel mit Glutstrahl
@@ -273,7 +320,7 @@ for s in(1,-1): banner(s*5.0,C+11,F1+.1,'x',2.0,6.0); candles(s*3.9,C,-353.3,9,4
 zone='pit'; Z2=-380.; RR=21.
 box('floor',-3.2,C-.6,-364.6,3.2,C,F1-1.8,c=False,st=1.1); flo(-3.2,-365,3.2,F1,C)
 for s in(1,-1): wallx('z',-360,F1-1.6,s*3.7,1.,C-1,C+9)
-quad('wall',(-3.7,C+8.4,-360),(7.4,0,0),(0,0,5),1.6)
+gang(3.2,-355.6,-359.6,C+3.9,(-356.1,-359.0))
 rings=[.01,1.6,3.2,4.8,6.4,8,9.6,11.2,12.8,14.4,16]; V=[(r*math.sin(a),C,Z2+r*math.cos(a)) for r in rings for a in np.linspace(0,2*math.pi,65)[:-1]]; G().add(V,[(j*64+i,(j+1)*64+i,(j+1)*64+(i+1)%64,j*64+(i+1)%64) for j in range(len(rings)-1) for i in range(64)],'floor'); FLO.append(['c',0,Z2,16.1,C])
 lathe('stone',0,Z2,[(C,15.9),(C+.14,16.0),(C+.14,16.25),(C-.2,16.3),(C-.8,16.4)],64,cap=False)
 rr=[16.2,17.4,18.8,20.2,21.2]; V=[(r*math.sin(a),C-.42,Z2+r*math.cos(a)) for r in rr for a in np.linspace(0,2*math.pi,65)[:-1]]; G().add(V,[(j*64+i,(j+1)*64+i,(j+1)*64+(i+1)%64,j*64+(i+1)%64) for j in range(len(rr)-1) for i in range(64)],'lava')
@@ -284,11 +331,7 @@ for i in range(N):
     a0,a1=(i-.5)*2*math.pi/N,(i+.5)*2*math.pi/N; am=(a0+a1)/2; p=lambda a,y,r=RR:np.array((r*math.sin(a),y,Z2+r*math.cos(a))); y0=C-1.2 if i else C+8; quad('wall',p(a1,y0),p(a0,y0)-p(a1,y0),(0,C+17-y0,0),1.6)
     q=p(a0,0,RR-.35); lathe('stone',q[0],q[2],[(C-1.2,.9),(C+.2,.9),(C+.5,.6),(C+11,.52),(C+11.3,.8),(C+11.8,.95)],12); T=[p(a0,C+11.8+9*math.sin(t),(RR-.35)*math.cos(t)) for t in np.linspace(0,1.5,10)]; tub('stone',T,.3,6)
     if i%5==2 or i%5==3:
-        w=1.5; c=p(am,0,RR*math.cos(math.pi/N)-.10); X=(p(a0,0)-p(a1,0)); X/=np.linalg.norm(X); Q=[];F=[]
-        for k,d in enumerate(np.linspace(-w,w,9)):
-            for y in(C-.9,C+4.2+arcy(d,w)): Q.append(c+X*d+(0,y,0))
-        for k in range(8): F.append((2*k,2*k+2,2*k+3,2*k+1))
-        G().add(Q,F,'lava',None,None,False); nr=-np.array((math.sin(am),0,math.cos(am)))*.06; tub('stone',[c+X*-w+(0,C-.9,0)+nr,c+X*-w+(0,C+4.2,0)+nr]+[c+X*d+(0,C+4.2+arcy(d,w),0)+nr for d in np.linspace(-w,w,13)]+[c+X*w+(0,C-.9,0)+nr],.24)
+        w=1.5; c=p(am,0,RR*math.cos(math.pi/N)-.10); X=(p(a0,0)-p(a1,0)); X/=np.linalg.norm(X); masswerk(c,X,-np.array((math.sin(am),0,math.cos(am))),w,C-.9,C+4.2); light(*(c-np.array((math.sin(am),0,math.cos(am)))*1.3+(0,C+3.4,0)),80,(1,.48,.16),.8); nr=-np.array((math.sin(am),0,math.cos(am)))*.06; tub('stone',[c+X*-w+(0,C-.9,0)+nr,c+X*-w+(0,C+4.2,0)+nr]+[c+X*d+(0,C+4.2+arcy(d,w),0)+nr for d in np.linspace(-w,w,13)]+[c+X*w+(0,C-.9,0)+nr],.24)
     elif i: q=p(am,0,RR-.55); garg(q[0],C+7.2,q[2],am+math.pi,1.35); lathe('stone',q[0],q[2],[(C+6.5,.35),(C+7.1,.85),(C+7.2,.85)],10); chainv(*p(am,0,14)[[0,2]],C+9+U(0,3),C+19,.07)
 V=[]
 for j in range(8):
@@ -312,10 +355,31 @@ for i in range(1,20):
 for i in range(6): a=i*math.pi/3+.26; q=(13.4*math.sin(a),Z2+13.4*math.cos(a)); k=1.5+.4*(i%3); y=C+8.6+.9*(i%2); bellat(q[0],y,q[1],k); chainv(q[0],q[1],y,C+17,.10)
 for a in(.9,-.9,2.2,-2.2): candles(17.6*math.sin(a),C,Z2+17.6*math.cos(a),12,70,.6)
 PROP={}
+def stueck(name,bau):
+    global zone
+    q=dict(Z); Z.clear(); a,zone=zone,'tmp'; n0=(len(LIT),len(CYL),len(COL)); bau(); PROP[name]=Z['tmp']; del LIT[n0[0]:],CYL[n0[1]:],COL[n0[2]:]; Z.clear(); Z.update(q); zone=a
+def korb():   # Plattform: Bohlen, Eisenkranz, Glocke in der Mitte, vier Halterungen mit Ketten
+    for k in range(9):
+        x=-1.86+.465*k; l=math.sqrt(max(.1,2.06**2-x*x)); box('wood',x-.215,.03,-l,x+.215,.10,l,c=False,st=1.4)
+    for r_,y_,m,t in((2.12,.08,'iron',.10),(2.12,.17,'gold',.045),(1.25,.105,'gold',.022),(.62,.105,'gold',.022)): tub(m,[(r_*math.sin(a),y_,r_*math.cos(a)) for a in np.linspace(0,2*math.pi,41)],t,6,cap=False)
+    for i in range(8): a=i*math.pi/4; tub('gold',[(.62*math.sin(a),.105,.62*math.cos(a)),(1.25*math.sin(a+.39),.105,1.25*math.cos(a+.39)),(.62*math.sin(a+.785),.105,.62*math.cos(a+.785))],.018,4)
+    for i in range(4):
+        a=math.pi/4+i*math.pi/2; x,z=2.12*math.sin(a),2.12*math.cos(a); lathe('gold',x,z,[(.0,.17),(.12,.20),(.3,.10),(1.05,.07),(1.12,.13),(1.2,.05)],10); tub('iron',[(x+.13*math.sin(q),1.32+.13*math.cos(q),z) for q in np.linspace(0,2*math.pi,11)],.035,5,cap=False); chainv(x,z,1.4,13.6,.13)
+    for i in(0,1,3):   # Gelaender, vorn offen
+        a0=math.pi/4+i*math.pi/2; [tub('iron',[(2.12*math.sin(a0+t),y_,2.12*math.cos(a0+t)) for t in np.linspace(0,math.pi/2,9)],.03,5) for y_ in(.55,1.0)]
+def schacht():   # Fuehrungsgeruest, 4 m hoch, wird gestapelt
+    for i in range(4):
+        a=math.pi/4+i*math.pi/2+.16; x,z=2.52*math.sin(a),2.52*math.cos(a); tub('iron',[(x,0,z),(x,4.,z)],.075,6); tub('iron',[(x*.955,0,z*.955),(x*.955,4.,z*.955)],.035,4)
+        for y_ in(.9,1.9,2.9,3.9): tub('iron',[(x,y_,z),(x*.955,y_,z*.955)],.03,4)
+    for y_,t in((3.86,.06),(3.98,.05)): tub('iron',[(2.52*math.sin(a),y_,2.52*math.cos(a)) for a in np.linspace(0,2*math.pi,37)],t,5,cap=False)
+    for i in range(4):
+        a=math.pi/4+i*math.pi/2+.16; ball(G(),(2.52*math.sin(a),3.92,2.52*math.cos(a)),.13,'gold',None,8,5)
+        b=a+math.pi/2; Q=lambda t,y_:(2.52*math.sin(a+(b-a)*t),y_,2.52*math.cos(a+(b-a)*t)); tub('iron',[Q(t,3.86-.75*(1-math.sqrt(max(0,1-(2*t-1)**2)))) for t in np.linspace(0,1,13)],.03,4)
+stueck('korb',korb); stueck('schacht',schacht)
 g=PROP['sbell']=Geo(); sv=zone; 
 _Z=dict(Z); Z.clear(); zone='tmp'; bellat(0,0,0,1.15); g=PROP['sbell']=Z['tmp']; Z.clear(); Z.update(_Z)
 # ===================== Blender
-SC=dict(wall=4.6,floor=4.2,stone=2.6,rock=9,dirt=7,roof=3.6,wood=1.8,carpet=1.5); ALB=dict(skull=.5,vine=.06,leaf=(.05,.09,.04),rose_=(.35,.02,.03),wall=.33,floor=.24,stone=.38,rock=.2,dirt=.2,roof=.12,wood=.12,carpet=(.18,.02,.03),banner=(.2,.02,.03),wax=.7,gold=(.5,.32,.12),tin=.5)
+SC=dict(wall=4.6,floor=4.2,stone=2.6,rock=9,dirt=7,roof=3.6,wood=1.8,carpet=1.5); ALB=dict(skull=.5,vine=.06,leaf=(.05,.09,.04),rose_=(.35,.02,.03),wall=.33,floor=.24,stone=.38,rock=.2,dirt=.2,roof=.12,wood=.12,carpet=(.18,.02,.03),banner=(.2,.02,.03),wax=.7,gold=(.5,.32,.12),messing=(.42,.29,.12),tin=.5)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; conv=lambda p:(p[0],-p[2],p[1])
 def mk(name,g,mat=None):
     ids=[i for i,m in enumerate(g.m) if mat is None or m==mat]; used={}; F=[]
@@ -328,7 +392,7 @@ def mk(name,g,mat=None):
         me.materials.append(x)
     me.polygons.foreach_set('use_smooth',[g.sm[i] for i in ids]); me.polygons.foreach_set('material_index',[mats.index(g.m[i]) for i in ids]); me.update()
     n=len(me.loops); li=np.empty(n,int); me.loops.foreach_get('vertex_index',li); uv=me.uv_layers.new(name='UVMap')
-    if mat in('glass','rose','banner'): UV=np.array(g.uv)[np.array(ks)[li]]
+    if mat in('glass','rose','banner','feuer','ziffer'): UV=np.array(g.uv)[np.array(ks)[li]]
     else:
         co=np.array([g.v[k] for k in ks])[li]; nr=np.empty(len(me.polygons)*3); me.polygons.foreach_get('normal',nr); nr=np.abs(nr.reshape(-1,3)); tot=np.empty(len(me.polygons),int); me.polygons.foreach_get('loop_total',tot); ax=np.repeat(np.argmax(nr*[1,1,1.02],1),tot)  # 0:x 1:z 2:y
         s=SC.get(mat,1.2); UV=np.where((ax==2)[:,None],co[:,[0,2]]*[1,-1],np.where((ax==0)[:,None],co[:,[2,1]],co[:,[0,1]]))/s
@@ -337,7 +401,7 @@ OB=[]
 for zn,g in Z.items():
     for m in sorted(set(g.m)): OB.append(mk(zn+'_'+m,g,m))
 nv=sum(len(o.data.vertices) for o in OB); print('## verts',nv,'faces',sum(len(o.data.polygons) for o in OB),'objs',len(OB),'lights',len(LIT),'flames',len(FLAME))
-skip={'glass','rose','lit','black','water','lava','grub'}
+skip={'glass','rose','lit','black','water','lava','grub','feuer','ziffer'}
 for o in OB:
     k=o.name.split('_',1)[1]
     if k in skip: o.visible_shadow=False; o.hide_render=k!='lava'

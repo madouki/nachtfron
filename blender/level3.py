@@ -14,6 +14,41 @@ def dial(x,y,z,r,sg=1,face='wax'):   # Zifferblatt, Blick nach +z*sg
     for a,l,w in((.62,.74,.030),(4.35,.50,.042)):
         d=np.array((math.sin(a)*sg,math.cos(a),0)); c=np.array((x,y,z+sg*.12)); tub('iron',[c-d*r*.12,c+d*r*l*.7,c+d*r*l],[r*w,r*w*.8,.01],5)
     ball(G(),(x,y,z+sg*.1),r*.06,'gold',None,10,6)
+def blatt(P,a,b,w,mat='messing',d=.02):   # Ornamentblatt: spitz zulaufend von a nach b
+    a,b=np.array(a,float),np.array(b,float); tub(mat,[P(*a),P(*(a+(b-a)*.35)),P(*(a+(b-a)*.7)),P(*b)],[w*.35,w,w*.6,.004],5)
+def uhr(x,y,z,r,sg=1):   # Grosses Zifferblatt: Milchglas von hinten beleuchtet (Zeichnung kommt im Spiel dazu), davor ein Messingkranz mit Lilien
+    n=48; P=lambda u,v,o=0:(x+sg*u,y+v,z+sg*o); V=[P(0,0)]+[P(r*math.sin(a),r*math.cos(a)) for a in np.linspace(0,2*math.pi,n+1)[:-1]]; uv=[(.5,.5)]+[(.5+.5*math.sin(a),.5+.5*math.cos(a)) for a in np.linspace(0,2*math.pi,n+1)[:-1]]; G().add(V,[(0,1+(i+1)%n,1+i) for i in range(n)],'ziffer',uv,None,False)
+    kr=lambda q,t,o,m,k=6: tub(m,[P(r*q*math.sin(a),r*q*math.cos(a),o) for a in np.linspace(0,2*math.pi,61)],r*t,k,cap=False)
+    kr(1.015,.052,.05,'messing',8); kr(1.085,.022,.10,'gold'); kr(.955,.012,.09,'gold',5); kr(.66,.008,.06,'messing',5); kr(.235,.014,.07,'messing',5)
+    for i in range(12):
+        a=i*math.pi/6; d=lambda q,w=0:(r*(q*math.sin(a)+w*math.cos(a)),r*(q*math.cos(a)-w*math.sin(a)))
+        ball(G(),P(*d(1.015),.05+r*.045),r*(.050 if i%3 else .072),'gold',None,10,6)
+        if i%3==0:
+            for w,l in((0,1.30),(-.075,1.19),(.075,1.19)): blatt(lambda u,v:P(u,v,.08),d(1.07),d(l,w),r*.030)
+            tub('gold',[P(*d(1.13,-.06),.10),P(*d(1.13,.06),.10)],r*.013,5)
+        else: blatt(lambda u,v:P(u,v,.08),d(1.07),d(1.165),r*.020)
+        tub('messing',[P(*d(.245),.06),P(*d(.65),.06)],r*.006,4)
+def zeiger(l,w,gross):   # Zeiger im gotischen Schnitt, Drehpunkt im Ursprung, zeigt nach oben
+    o=.0; tub('messing',[(0,-l*.24,o),(0,-l*.12,o),(0,0,o)],[w*.9,w*.5,w*.8],6); tub('gold',[(w*1.7*math.sin(a),-l*.27+w*1.7*math.cos(a),o) for a in np.linspace(0,2*math.pi,15)],w*.42,5,cap=False)
+    tub('messing',[(0,0,o),(0,l*.40,o)],[w*.8,w*.5],6)
+    for s in(1,-1): tub('messing',[(0,l*.38,o),(s*l*.085,l*.48,o),(s*l*.075,l*.58,o),(0,l*.70,o)],[w*.45,w*.5,w*.5,w*.35],5); tub('gold',[(0,l*.52,o),(s*l*.045,l*.545,o),(0,l*.60,o)],w*.25,4)
+    if gross: tub('gold',[(l*.05*math.sin(a),l*.24+l*.05*math.cos(a),o) for a in np.linspace(0,2*math.pi,13)],w*.32,5,cap=False)
+    tub('messing',[(0,l*.69,o),(0,l*.85,o),(0,l,o)],[w*.55,w*.7,.004],5)
+def rad(N_,arme=6,ring=False):   # Zahnrad mit gleichem Zahnmass: Halbmesser waechst mit der Zaehnezahl, damit alle ineinandergreifen
+    m=.13; R=N_*m/2; n=N_*4; th=.13; P=[]
+    for i in range(n): q=R+(.10 if i%4 in(1,2) else -.085); a=2*math.pi*i/n; P.append((q*math.sin(a),q*math.cos(a)))
+    k=(R-.42 if not ring else R-.30); I=[(k*math.sin(2*math.pi*i/n),k*math.cos(2*math.pi*i/n)) for i in range(n)]; kb=(k+.10); I2=[(kb*math.sin(2*math.pi*i/n),kb*math.cos(2*math.pi*i/n)) for i in range(n)]
+    V=[(p[0],p[1],z) for z in(th*.8,-th*.8) for p in P]+[(p[0],p[1],z) for z in(th*.55,-th*.55) for p in I]+[(p[0],p[1],z) for z in(th,-th) for p in I2]; F=[]
+    for i in range(n): j=(i+1)%n; F+=[(j,n+j,n+i,i),(4*n+i,4*n+j,j,i),(2*n+i,2*n+j,4*n+j,4*n+i),(n+j,5*n+j,5*n+i,n+i)[::1],(5*n+j,3*n+j,3*n+i,5*n+i),(3*n+i,3*n+j,2*n+j,2*n+i)]
+    G().add(V,F,'messing',smooth=False)
+    if ring:
+        for i in range(24): a=i*math.pi/12; ball(G(),((R-.16)*math.sin(a),(R-.16)*math.cos(a),th),.05,'gold',None,6,4)
+        return
+    tub('gold',[((k-.02)*math.sin(a),(k-.02)*math.cos(a),0) for a in np.linspace(0,2*math.pi,41)],.045,5,cap=False)
+    for i in range(arme):   # geschwungene Speichen
+        a=2*math.pi*i/arme; b=.32; tub('messing',[(k*q*math.sin(a+b*math.sin(q*math.pi)),k*q*math.cos(a+b*math.sin(q*math.pi)),0) for q in(.12,.35,.6,.82,1.0)],[.10*min(1.3,R),.075*min(1.3,R),.065,.07,.10],6)
+        if R>1: q=.62; a2=a+math.pi/arme; tub('gold',[(k*q*math.sin(a2)+.11*R*math.sin(w),k*q*math.cos(a2)+.11*R*math.cos(w),0) for w in np.linspace(0,2*math.pi,13)],.028,5,cap=False)
+    r0=.15*min(2,R+.3); tub('messing',[(0,0,-th*1.4),(0,0,th*1.4)],r0,12); tub('gold',[(0,0,th*1.4),(0,0,th*1.9)],[r0*.7,r0*.35],10); tub('iron',[(0,0,-.9),(0,0,-th)],r0*.45,8)
 def gear(g,o,r,teeth,mat='gold',th=.12):   # Rad in der x/y-Ebene
     o=np.array(o,float); n=teeth*4; P=[]
     for i in range(n): q=r*(1.10 if i%4 in(1,2) else .95); a=2*math.pi*i/n; P.append((q*math.sin(a),q*math.cos(a)))
@@ -64,8 +99,8 @@ zone='clock'; W0,W1=-486.,-522.; D=H-6.
 wallx('x',-13.2,13.2,W0-.6,1.4,H,H+15,[(0,2.4,H,H+3.2)]); wallx('x',-13.2,13.2,W1-.6,1.4,H,H+15,[(0,2.4,H,H+3.2)])
 for q in(W0,W1): box('wall',-13.2,H-8,q-1.3,13.2,H-.03,q+.1,c=False,st=2.,skip='T')
 box('wall',-13.2,H-34,W0-1.2,13.2,H-8,W0,c=False,st=2.6,skip='T')
-dial(0,H+10.2,W0+.16,3.7,1); light(0,H+10.2,W0+3.2,330,(1,.62,.28),.8); light(0,H+5.5,W0+3,70,(1,.6,.3),.4)
-dial(0,H+9.4,W1+.16,4.3,1); light(0,H+9.4,W1+4.0,420,(1,.60,.26),1.)
+uhr(0,H+11.6,W0+.16,3.1,1); light(0,H+11.4,W0+3.2,330,(1,.62,.28),.8); light(0,H+5.5,W0+3,70,(1,.6,.3),.4)
+uhr(0,H+11.2,W1+.16,3.0,1); light(0,H+10.6,W1+4.0,420,(1,.60,.26),1.)
 lathe('roof',0,(W0+W1)/2-0,[(H+15.6,27),(H+17,24),(H+30,5),(H+39,.1)],4,cap=False) if 0 else None
 for s in(1,-1):
     quad('roof',(s*15,H+14.6,W0+1.2) if s>0 else (s*15,H+14.6,W1-1.8),(0,0,(W1-W0-3) if s>0 else -(W1-W0-3)),(-s*15,13,0),2.0); pinn(s*13,H+15,W0-.4,1.8); pinn(s*13,H+15,W1-.6,1.8)
@@ -75,7 +110,7 @@ for s in(1,-1):
         quad('stone',(s*3.,D,zb) if s>0 else (s*3.,D,za),(0,0,za-zb) if s>0 else (0,0,zb-za),(0,6,0),1.5); quad('black',(x0,D,zb),(x1-x0,0,0),(0,0,za-zb),3.)
         quad('stone',(x1,D,zb),(x0-x1,0,0),(0,6,0),1.5) if zb!=W0 else None; quad('stone',(x0,D,za),(x1-x0,0,0),(0,6,0),1.5)
         box('stone',s*2.7,H,za,s*3.05,H+.16,zb,c=False,bev=.04)
-        gg=G(); gear(gg,(s*7.4,H-3.4,(za+zb)/2+1.5),2.5,16,'gold',.16); gear(gg,(s*10.4,H-4.6,(za+zb)/2+1.0),1.5,10,'iron',.16); light(s*7.5,H-2.6,(za+zb)/2,150,(1,.5,.2),.6)
+        light(s*7.5,H-2.6,(za+zb)/2,150,(1,.5,.2),.6)
     for z in(-490.,-504.,-513.4): box('stone',s*11.0,H-8,z-.6,s*12.1,H+14.4,z+.6,bev=.06); garg(s*10.9,H+8.6,z,-s*1.571,1.15); lathe('stone',s*11.0,z,[(H+8.0,.4),(H+8.5,.8),(H+8.6,.8)],10)
     candelabra(s*4.2,H,-515.6,90); candelabra(s*10.4,H,-498.3,80); 
     box('wood',s*11.9,H+11.2,W1,s*11.2,H+11.7,W0,c=False,st=2)
@@ -83,7 +118,11 @@ pfl(-3.,-514.,3.,W0+.0); pfl(-12.,W1,12.,-514.); pfl(-3,W0,3,W0+1.4);
 for z in(-491.2,-498.3,-505.4,-510.6): box('wood',-12,H+12.0,z-.28,12,H+12.6,z+.28,c=False,st=2); 
 quad('wall',(-12,H+15,W1),(24,0,0),(0,0,W0-W1),2.4)
 for i in range(22): rockp(U(-2.6,2.6),H,U(-513,W0-1),U(.05,.14),'stone')
-for x in(-9.6,9.6): light(x,H+5,-505,170,(1,.64,.36),1.); banner(x*.52,H+8.2,W1+.2,'x',1.6,4.6)
+for x in(-9.6,9.6):
+    light(x,H+5,-505,170,(1,.64,.36),1.); masswerk((x*.66,0,W1+.13),(1,0,0),(0,0,1),1.05,H+1.7,H+5.2); light(x*.66,H+4.4,W1+1.6,120,(1,.58,.24),.6)
+    tub('messing',[(x*.66+1.22*q,H+1.55,W1+.2) for q in(-1,1)],.10,7); box('stone',x*.66-1.5,H,W1+.02,x*.66+1.5,H+1.5,W1+.34,c=False,bev=.06)
+    for q in(-1,1): tub('messing',[(x*.66+q*1.22,H+1.55,W1+.2),(x*.66+q*1.22,H+5.2,W1+.2)]+[(x*.66+d,H+5.2+arcy(d,1.22),W1+.2) for d in(np.linspace(q*1.22,0,9))],.075,7); ball(G(),(x*.66+q*1.22,H+5.2,W1+.24),.15,'gold',None,8,5)
+    blatt(lambda u,v:(u,v,W1+.24),(x*.66,H+7.25),(x*.66,H+8.2),.12)
 statue(-9.8,H,-520.4,0,1.4,1.1); statue(10.2,H,-520.4,0,1.4,1.1)
 # ---------- Aussentreppe
 zone='belfry'; Y=H+5.
@@ -121,7 +160,19 @@ for i in(0,1,4,5):   # Tragbalken mit der grossen Glocke
 bellat(0,Y+14.4,CZ,3.6); tub('iron',[(0,Y+14.2,CZ),(0,Y+15.4,CZ)],.3,8); light(0,Y+7.5,CZ,300,COLD,2.4); light(0,Y+3,CZ-9,90,COLD,1.5); light(0,Y+3,CZ+9,90,COLD,1.5)
 for a in(math.pi/2,-math.pi/2,math.pi): brazier(15.0*math.sin(a),Y,CZ+15.0*math.cos(a),240)
 for i in range(30): a=U(0,6.28); r=U(9,16); rockp(r*math.sin(a),Y,CZ+r*math.cos(a),U(.08,.32),'stone')
-PROP={}; _Z=dict(Z); Z.clear(); zone='tmp'; gear(G(),(0,0,0),1.,18,'gold',.06); PROP['gear']=Z['tmp']; Z.clear()
+PROP={}; _Z=dict(Z); Z.clear(); zone='tmp'
+for N_ in(12,18,30): rad(N_,5 if N_<20 else 6); PROP['rad%d'%N_]=Z['tmp']; Z.clear()
+rad(58,0,True); PROP["kranz58"]=Z['tmp']; Z.clear()
+zeiger(2.45,.075,True); PROP['zmin']=Z['tmp']; Z.clear(); zeiger(1.65,.10,False); PROP['zstd']=Z['tmp']; Z.clear()
+# Ziependel: Rostpendel mit Linse, Drehpunkt oben
+for q in(-.10,0,.10): tub('messing' if q else 'gold',[(q,0,0),(q,-3.15,0)],.022,5)
+for y_ in(-.35,-1.7,-3.0): tub('messing',[(-.17,y_,0),(.17,y_,0)],.045,6)
+lathe('messing',0,0,[(-.02,.02),(.0,.02)],6) if 0 else None
+V=[];n=32
+for r_,o_ in((.02,.15),(.18,.14),(.36,.10),(.50,.04),(.53,0),(.50,-.04),(.02,-.06)): V+=[(r_*math.sin(a),-3.55+r_*math.cos(a),o_) for a in np.linspace(0,2*math.pi,n+1)[:-1]]
+G().add(V,[(j*n+i,j*n+(i+1)%n,(j+1)*n+(i+1)%n,(j+1)*n+i)[::-1] for j in range(6) for i in range(n)],'gold',smooth=True); tub('messing',[(.53*math.sin(a),-3.55+.53*math.cos(a),0) for a in np.linspace(0,2*math.pi,33)],.045,6,cap=False)
+for i in range(12): a=i*math.pi/6; tub('messing',[(.20*math.sin(a),-3.55+.20*math.cos(a),.135),((.44 if i%2 else .36)*math.sin(a),-3.55+(.44 if i%2 else .36)*math.cos(a),.085)],[.022,.006],4)
+tub('messing',[(0,-4.06,0),(0,-4.3,0)],[.05,.005],6); ball(G(),(0,0,0),.12,'gold',None,8,5); PROP['zier']=Z['tmp']; Z.clear()
 G(); tub('iron',[(0,0,0),(0,-8.6,0)],[.10,.075],7); ball(G(),(0,0,0),.28,'gold',None,10,6); lathe('gold',0,0,[(-8.3,.05),(-8.5,.32),(-8.9,.42),(-9.2,.30),(-9.35,.12)],14,cap=False)
 A=np.linspace(math.radians(152),math.radians(388),17); out=[(1.55*math.cos(a),-9.35+1.35*math.sin(a)) for a in A]; inn=[(1.40*math.cos(a),-9.05+1.02*math.sin(a)) for a in A]; V=[];F=[]
 for i,(p,q) in enumerate(zip(out,inn)):
