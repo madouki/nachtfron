@@ -13,6 +13,7 @@ function fuse(kind) {
 }
 export const verschmelzen = kind => { if (LV.low) fuse(kind); };
 const LIN = (k, kind) => kind === 'hero' && k === 'cloth' ? 'if(!gl_FrontFacing)diffuseColor.rgb*=vec3(9.,.28,.5);' : '';
+const GANG = { walk: 1, run: 1, sprint: 1 }; // Schrittfolge beim Wechsel beibehalten
 export class Actor {
   constructor(kind, scene, o = {}) {
     this.kind = kind; if (LV.low) fuse(kind); const g = LV.gltf[kind]; this.root = clone(g.scene); this.root.updateMatrixWorld = () => { }; // rechnet update() selbst, der Renderer muss es nicht wiederholen
@@ -49,7 +50,7 @@ ${LIN(k, this.kind)}if(dz>0.){float nz=texture2D(map,vMapUv*.7).r*.75+hh(floor(v
   }
   play(n, { fade = .12, rate = 1, loop = false, at = 0, force = false } = {}) {
     const a = this.clips[n]; if (!a) return; if (this.cur === a && !force) { a.timeScale = rate; return; }
-    const p = this.cur; a.reset(); a.setLoop(loop ? T.LoopRepeat : T.LoopOnce, Infinity); a.clampWhenFinished = true; a.timeScale = rate; a.time = at; a.enabled = true; a.setEffectiveWeight(1); a.play(); if (p && p !== a) a.crossFadeFrom(p, fade, false); else if (p === a) a.fadeIn(.03); this.cur = a; this.name = n;
+    const p = this.cur; a.reset(); a.setLoop(loop ? T.LoopRepeat : T.LoopOnce, Infinity); a.clampWhenFinished = true; a.timeScale = rate; a.time = at; if (loop && p && GANG[n] && GANG[this.name]) a.time = p.time / p.getClip().duration * a.getClip().duration; a.enabled = true; a.setEffectiveWeight(1); a.play(); if (p && p !== a) a.crossFadeFrom(p, fade, false); else if (p === a) a.fadeIn(.03); this.cur = a; this.name = n;
   }
   move(dx, dz, dt, edge = false) {
     const ox = this.pos.x, oz = this.pos.z; this.pos.x += dx; this.pos.z += dz; const hy = this.pos.y; if (this.jump) this.pos.y = Math.min(hy, this.jy); collide(this.pos, this.r, 1.7, hy); this.pos.y = hy; let f = floorAt(this.pos.x, this.pos.z, this.pos.y);
@@ -58,7 +59,7 @@ ${LIN(k, this.kind)}if(dz>0.){float nz=texture2D(map,vMapUv*.7).r*.75+hh(floor(v
   }
   update(dt, t, vel = v4.set(0, 0, 0)) {
     this.frisch = true; // ferne Gegner bewegen sich seltener, dann bleibt auch ihr Skelett auf der Grafikkarte liegen
-    this.root.position.copy(this.pos); this.root.rotation.y = this.yaw + this.lyaw; this.mix.update(dt); if (this.lyaw) { const b = this.bones.spine; if (b) b.rotateY(-this.lyaw * .85); }
+    this.root.position.copy(this.pos); this.root.rotation.set(this.nick ?? 0, this.yaw + this.lyaw, this.lage ?? 0, 'YXZ'); this.mix.update(dt); if (this.dreh) { const b = this.bones, w = this.dreh; b.spine?.rotateY(-w * .5); b.chest?.rotateY(-w * .5); b.head?.rotateY(w * .7); } if (this.lyaw) { const b = this.bones.spine; if (b) b.rotateY(-this.lyaw * .85); }
     if (this.look && this.bones.head) { this.bones.head.rotateY(this.look); }
     // Umhang: gedaempfte Feder je Knochen
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw), fw = vel.x * s + vel.z * c, sd = vel.x * c - vel.z * s, dy = this.yaw - (this.py ?? this.yaw); this.py = this.yaw; const tr = Math.atan2(Math.sin(dy), Math.cos(dy)) / Math.max(dt, .004);
