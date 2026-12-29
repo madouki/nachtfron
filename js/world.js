@@ -79,7 +79,9 @@ vec2 g=floor(p),f=p-g;float f1=9.,f2=9.,id=0.;for(int y=-1;y<2;y++)for(int x=-1;
 float e=f2-f1,ht=n(w.xz*.21+vec2(-t*.022,t*.017)),fein=n(p*7.),br=.035+.20*smoothstep(.42,.80,ht);
 float riss=1.-smoothstep(br*.25,br,e+(fein-.5)*.07),glut=exp(-e*(9.-5.*ht));float puls=.82+.18*sin(t*.8+id*20.);
 vec3 kruste=mix(vec3(.010,.007,.007),vec3(.050,.030,.024),fein*.6+id*.4)+vec3(.62,.085,.008)*glut*puls;
-col=mix(kruste,mix(vec3(1.25,.20,.014),vec3(2.7,1.15,.20),riss*(.35+.65*ht)),riss);
+float ad=abs(fein-.5);kruste+=vec3(.95,.17,.012)*smoothstep(.055,.0,abs(n(p*2.7+3.)-.5))*(.12+.88*ht)*puls*.75;kruste*=.75+.5*n(p*17.);
+col=mix(kruste,mix(vec3(1.15,.17,.010),vec3(2.7,1.02,.15),riss*(.30+.70*ht)*(1.05-1.1*ad)),riss);
+{float r=length(w.xz-vec2(0.,-380.)),ra=r<22.?min(r-16.35,21.25-r):min(min(abs(w.x)-6.5,11.-abs(w.x)),min(abs(w.z+335.2)-1.8,min(w.z+349.,-321.-w.z)));if(w.y<-23.3){ra=max(ra,0.)+(fein-.5)*.12;col=mix(col,vec3(1.9,.52,.05)*(.75+.35*sin(t*1.1+(w.x+w.z)*1.7)),.85*exp(-max(ra,0.)*6.5));}}
 vec2 c=w.xz*.55,ci=floor(c),r=h2(ci+3.);float ph=fract(t*(.10+.09*r.x)+r.y),R=.20*smoothstep(0.,.80,ph)*(.5+r.x*.5);vec2 u=fract(c)-.5-(r-.5)*.5;float l=length(u);
 if(ph<.86){float bl=smoothstep(R,R*.86,l);vec3 ku=mix(vec3(.55,.07,.006),vec3(2.4,.85,.12),smoothstep(.4,1.,l/max(R,.001)))+vec3(1.4,.8,.3)*smoothstep(.05,.0,length(u-vec2(-.3,.35)*R));col=mix(col,ku,bl*step(.02,R));}
 else{float q=(ph-.86)/.14,rr=R+q*.16;col+=vec3(2.2,.75,.10)*(1.-q)*smoothstep(.035,.0,abs(l-rr));}}

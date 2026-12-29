@@ -783,9 +783,9 @@ function regeln(f, sum) {
   if (f < 50 && ruhe <= 0) { if (hochT < 8) gutN = Math.min(90, gutN * 2); if (prS > PRMIN[tier] + .001) { vorher ??= { p: prS, f }; prS = Math.max(PRMIN[tier], prS * Math.max(.76, Math.sqrt(f / 58))); ruhe = 1; gutT = 0; opt.pr = prS; resize(); saveOpt(); } else if (opt.q < 0 && tier > 0) { tier--; quality(); ruhe = 3; vorher = null; } }
   else if (f >= 50 && f > hz * .97) { gutT += sum; if (gutT > gutN && prS < 1) { prS = Math.min(1, prS + .08); opt.pr = prS; gutT = 0; ruhe = 0; hochT = 0; resize(); saveOpt(); } } else gutT = 0;
 }
-// Ladebild: Mond steigt, Fenster und Kerzen gehen mit dem Fortschritt an
+// Ladebild: Der Glasturm erwacht von unten nach oben, dazu geht je Schritt eine Kerze an
 const TIPPS = ['Roll durch den Hieb hindurch, nicht von ihm weg.', 'Die Spitze der Peitsche trifft am härtesten.', 'Läute die Glocken im Burghof. Alle drei.', 'Risse in der Wand? Schlag dagegen.', 'Hängt ein Eisenring über dem Weg, spring und hak die Peitsche ein.', 'Von Ring zu Ring kommst du über die ganze Brücke, ohne den Boden zu berühren.', 'Glutfunken unter den Ringen zeigen dir die Flugbahn. Wer eine ganze Reihe schafft, wird belohnt.', 'Ein Schrein heilt dich. Er weckt aber auch die Toten.', 'Wer im letzten Augenblick abwehrt, öffnet den Gegner.', 'In den Arenen hängen Ringe. Schwing über den Hieb hinweg und tritt zu.', 'Geschosse sind keine Einbahnstraße: Ein schwerer Hieb schickt sie zurück.', 'Raben sitzen gern dort, wo es etwas zu holen gibt.'];
-function laden_(k) { const f = $('lf').children, b = $('lkz').children; if (!laden_.t) { laden_.t = 1; $('lt').textContent = TIPPS[Math.random() * TIPPS.length | 0]; } document.querySelector('#lade .mo').style.transform = `translateY(${62 * (1 - k) ** 1.4}vh)`; for (let i = laden_.f ?? 0; i < Math.floor(k * f.length); i++) f[i].classList.add('an'), laden_.f = i + 1; for (let i = laden_.b ?? 0; i < Math.floor(k * b.length + .001); i++) b[i].classList.add('an'), laden_.b = i + 1; }
+function laden_(k) { const b = $('lkz').children; if (!laden_.t) { laden_.t = 1; $('lt').textContent = TIPPS[Math.random() * TIPPS.length | 0]; } $('lade').style.setProperty('--k', k); for (let i = laden_.b ?? 0; i < Math.floor(k * b.length + .001); i++) b[i].classList.add('an'), laden_.b = i + 1; }
 // ---------- Start
 (async () => {
   try {

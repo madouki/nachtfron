@@ -199,6 +199,12 @@ def innen(V,F):   # Flaechen nach unten drehen, sonst backt das Licht von der fa
         if np.linalg.norm(n)<1e-9: a,b,c=(np.array(V[f[i]],float) for i in(0,2,3)); n=np.cross(b-a,c-a)
         o.append(f if n[1]<=0 else f[::-1])
     return o
+def fuss(x,z): return .43 if abs(abs(x)-5.4)<.1 and not(z>-265.6 or z<-303.6) else .30   # Abstand der Rippe von der Pfeilerachse
+def rippe_(a,b,y,h,r,ab=.05):   # Rippe von a nach b (Grundriss); d'=(d^4+r0^4)^1/4 haelt sie unten vor dem Kern
+    a,b=np.array(a,float),np.array(b,float); L=np.linalg.norm(b-a); u=(b-a)/L; P=[(a[0]+u[0]*fuss(*a),y-.02,a[1]+u[1]*fuss(*a))]
+    for t in [math.sin(q) for q in np.linspace(-math.pi/2,math.pi/2,23)][1:-1]:
+        d=(1+t)*L/2; o,rr=(a,1) if t<=0 else (b,-1); e=min(d,L-d); e=(e**4+fuss(*o)**4)**.25; e=min(e,L/2) if abs(t)>.02 else L/2; q=o+u*e*rr; P.append((q[0],y-ab*min(1,4*(1-abs(t)))+h*spitz(t),q[1]))
+    P.append((b[0]-u[0]*fuss(*b),y-.02,b[1]-u[1]*fuss(*b))); tub('stone',P,r,8)
 def kreuzgrat(x0,x1,z0,z1,y,h,rippe=.12,stein=True):
     """Ein Joch Kreuzgratgewoelbe: zwei Spitztonnen durchdringen sich, vier geschlossene Kappen, Grate ueber die Diagonalen"""
     mx,mz,ax,az=(x0+x1)/2,(z0+z1)/2,(x1-x0)/2,(z1-z0)/2; S=7; W=[math.sin(q) for q in np.linspace(-math.pi/2,math.pi/2,13)]
@@ -209,9 +215,21 @@ def kreuzgrat(x0,x1,z0,z1,y,h,rippe=.12,stein=True):
             for r in W:
                 u,v=(e,r*e) if d<2 else (r*e,e); u,v=(-u,v) if d==1 else (u,-v) if d==3 else (u,v); V.append((mx+ax*u,y+h*spitz(min(abs(u),abs(v))),mz+az*v))
         n=len(W); F=[(i*n+j,i*n+j+1,(i+1)*n+j+1,(i+1)*n+j) for i in range(S) for j in range(n-1)]; G().add(V,innen(V,F),'wall',smooth=True)
-    for k in(1,-1): tub('stone',[(mx+ax*t,y-.05+h*spitz(t),mz+az*t*k) for t in [math.sin(q) for q in np.linspace(-math.pi/2,math.pi/2,17)]],rippe,6)
+    rippe_((x0,z0),(x1,z1),y,h,rippe); rippe_((x0,z1),(x1,z0),y,h,rippe)
     lathe('stone',mx,mz,[(y+h-.34,.06),(y+h-.30,.22),(y+h-.18,.34),(y+h-.04,.36),(y+h+.02,.30)],12); lathe('gold',mx,mz,[(y+h-.40,.02),(y+h-.36,.10),(y+h-.30,.13)],8)
-def gurt(a,b,y,h,r=.22): a,b=np.array(a,float),np.array(b,float); tub('stone',[((a[0]+b[0])/2+(b[0]-a[0])/2*t,y-.03+h*spitz(t),(a[1]+b[1])/2+(b[1]-a[1])/2*t) for t in [math.sin(q) for q in np.linspace(-math.pi/2,math.pi/2,17)]],r,7)
+def gurt(a,b,y,h,r=.17): rippe_(a,b,y,h,min(r,.18),.03)
+def pfeiler(x,z,y,k):   # Buendelpfeiler: Kern, vier alte und vier junge Dienste, jeder mit eigenem Kapitell unter seiner Rippe. k: Kaempfer
+    box('stone',x-.86,y,z-.86,x+.86,y+.34,z+.86,c=False,bev=.06); lathe('stone',x,z,[(y+.34,.80),(y+.50,.80),(y+.56,.74),(y+.62,.66),(y+.70,.72),(y+.78,.70),(y+.84,.60)],16,cap=False)
+    lathe('stone',x,z,[(y+.8,.44),(y+2.3,.42),(k-.6,.42),(k-.1,.46),(k+.5,.40),(k+1.2,.36),(k+1.9,.30)],12,cap=False)
+    ri=[(1,0),(-1,0),(0,1),(0,-1)]+[(sx*(5.4 if sx*x<0 else 3.3),sz*3.75) for sx in(1,-1) for sz in(1,-1)]
+    for i,(u,v) in enumerate(ri):
+        q=math.hypot(u,v); px,pz=x+u/q*.43,z+v/q*.43; w=.165 if i<4 else .13
+        lathe('stone',px,pz,[(y+.80,w+.07),(y+.90,w+.07),(y+.98,w),(k-.72,w),(k-.69,w+.035),(k-.64,w+.035),(k-.61,w),(k-.50,w+.005),(k-.34,w+.03),(k-.20,w+.10),(k-.15,w+.12),(k-.13,w+.08),(k-.10,w+.13),(k-.02,w+.14),(k,w+.02)],10,cap=False)
+        lathe('stone',px,pz,[(y+2.36,w),(y+2.40,w+.05),(y+2.48,w+.06),(y+2.56,w+.05),(y+2.60,w)],10,cap=False)
+        for a in(-.7,0,.7):   # Knospen am Kapitell
+            c,n=math.cos(a),math.sin(a); du,dv=(u*c-v*n)/q,(u*n+v*c)/q; tub('stone',[(px+du*w*.95,k-.50,pz+dv*w*.95),(px+du*(w+.07),k-.33,pz+dv*(w+.07)),(px+du*(w+.15),k-.23,pz+dv*(w+.15)),(px+du*(w+.13),k-.29,pz+dv*(w+.13))],[.025,.035,.04,.03],5)
+def konsolB(x,y,z,nx,nz=0):   # Wandvorlage: Kapitell, kurzes Dienstbuendel, Kegel mit Knauf
+    lathe('stone',x,z,[(y-1.45,.03),(y-1.38,.09),(y-1.30,.07),(y-1.0,.20),(y-.86,.27),(y-.80,.33),(y-.74,.27),(y-.40,.27),(y-.22,.36),(y-.14,.44),(y-.10,.40),(y-.02,.47),(y+.02,.46),(y+.04,.28),(y+1.3,.24)],14,cap=False)
 def konsole(x,y,z,s=1.): lathe('stone',x,z,[(y-.75*s,.05),(y-.6*s,.14*s),(y-.3*s,.22*s),(y-.12*s,.40*s),(y,.42*s)],10)
 def gang(a,z0,z1,y,rippen,st=1.2):   # Durchgang entlang z mit Spitztonne: Halbbreite a, Kaempfer y
     ds=[a*math.sin(q) for q in np.linspace(-math.pi/2,math.pi/2,17)]; m=max(2,round(abs(z1-z0)/st)); V=[(d,y+arcy(d,a),z0+(z1-z0)*j/m) for j in range(m+1) for d in ds]; G().add(V,innen(V,[(j*17+i,j*17+i+1,(j+1)*17+i+1,(j+1)*17+i) for j in range(m) for i in range(16)]),'wall',smooth=True)
@@ -249,19 +267,19 @@ for s in(1,-1):
             for k in range(10-r%2): skull(s*(12.75+.17*r),B+.80+.185*r,zc-1.55+.345*k+(.17 if r%2 else 0)+U(-.03,.03),-s*1.571+U(-.25,.25),1.05+U(-.1,.12))
         candles(s*12.35,B+.7,zc-1.45,3,20,.10); candles(s*12.35,B+.7,zc+1.45,3,20,.10)
     for i in range(4):
-        z=-273.7-7.5*i; x=s*5.4; box('stone',x-.9,B,z-.9,x+.9,B+.55,z+.9,c=False,bev=.06); lathe('stone',x,z,[(B+.55,.78),(B+.75,.8),(B+.9,.58),(B+3.3,.54),(B+3.5,.66),(B+4.0,.95),(B+4.2,.95)],24,fold=(8,.08)); cyl(x,z,.82,B,B+6)
-        torch(x-s*.62,B+2.6,z,-s,0,50) if i%2==0 else None
+        z=-273.7-7.5*i; x=s*5.4; pfeiler(x,z,B,B+4.2); cyl(x,z,.82,B,B+6)
+        torch(x-s*.60,B+2.1,z,-s,0,50) if i%2==0 else None
 Zs=[W0,-273.7,-281.2,-288.7,-296.2,W1]; Xs=[-12.,-5.4,5.4,12.]; KY,KH=B+4.2,4.0
 for z1,z0 in zip(Zs,Zs[1:]):
     for x0,x1 in zip(Xs,Xs[1:]): kreuzgrat(x0,x1,z0,z1,KY,KH,.13 if x1-x0>8 else .11)
     for x in(-5.4,5.4): gurt((x,z0),(x,z1),KY,KH)
     light(0,KY+1.2,(z0+z1)/2,95,(.46,.66,1.),1.2); [light(s*8.7,KY+.9,(z0+z1)/2,48,(.95,.66,.42) if s>0 else (.46,.66,1.),.8) for s in(1,-1)]   # Streiflicht auf Kappen und Grate
-    for s in(1,-1): gurt((s*11.96,z0),(s*11.96,z1),KY,KH,.15)
+    for s in(1,-1): gurt((s*11.96,z0),(s*11.96,z1),KY,KH,.13)
 for z in Zs:
-    zz=min(W0-.04,max(W1+.04,z)); k=.15 if z in(W0,W1) else .24
+    zz=min(W0-.04,max(W1+.04,z)); k=.13 if z in(W0,W1) else .17
     for x0,x1 in zip(Xs,Xs[1:]): gurt((x0,zz),(x1,zz),KY,KH,k)
-    for s in(1,-1): konsole(s*11.9,KY,zz)
-    if z in(W0,W1): [konsole(s*5.4,KY,zz,1.2) for s in(1,-1)]
+    for s in(1,-1): konsolB(s*11.9,KY,zz,-s)
+    if z in(W0,W1): [konsolB(s*5.4,KY,zz,0) for s in(1,-1)]
 for x,z,a in((-3.2,-279,.2),(3.0,-287,-.25),(-2.6,-295.5,.1)):
     box('stone',x-.75,B,z-1.35,x+.75,B+.85,z+1.35,bev=.06); box('stone',x-.85+a*.6,B+.85,z-1.45,x+.85+a*.6,B+1.02,z+1.45,c=False,bev=.05); candles(x,B+1.02,z,9,38,.4)
 for x,z in((-8.8,-276),(8.8,-291),(8.6,-268.5),(-8.6,-299)): statue(x,B,z,0 if z>-280 else math.pi*.25*(1 if x<0 else -1),1.4,1.1)
@@ -279,13 +297,27 @@ light(0,B+5.4,-309.8,60,(1,.55,.26),.5); chainv(0,-309.8,B+5.0,B+7.5,.05); bella
 F0,F1=-315.6,-354.
 def pf(x0,z0,x1,z1): ground('floor',x0,z0,x1,z1,C,1.2); flo(x0,z0,x1,z1,C)
 pf(-17,-321,17,F0); pf(-17,F1-1,17,-349); pf(-6.5,-349,6.5,-321); pf(-17,-349,-11,-321); pf(11,-349,17,-321); pf(-11,-337,-6.5,-333.4); pf(6.5,-337,11,-333.4)
+def becken(x0,z0,x1,z1):   # gemauertes Lavabecken: Wand mit Lisenen, profilierte Einfassung, Eisenlippe, Eckpfosten, Ausguesse, erstarrte Schollen am Rand
+    for p,u in(((x0,z1),(0,z0-z1)),((x1,z0),(0,z1-z0)),((x1,z1),(x0-x1,0)),((x0,z0),(x1-x0,0))): quad('wall',(p[0],C-2.0,p[1]),(u[0],0,u[1]),(0,2.0,0),.9)
+    for e,xx in((1,x0),(-1,x1)):
+        box('stone',xx-e*.46,C,z0-.46,xx+e*.0,C+.09,z1+.46,c=False,bev=.03); box('stone',xx-e*.36,C+.09,z0-.36,xx+e*.07,C+.25,z1+.36,c=False,bev=.05); tub('iron',[(xx+e*.07,C+.13,z0),(xx+e*.07,C+.13,z1)],.045,6)
+        m=round((z1-z0)/1.75)
+        for i in range(m+1): zz=z0+(z1-z0)*i/m; box('stone',xx,C-1.0,zz-.15,xx+e*.15,C-.02,zz+.15,c=False,bev=.04)
+        for i in range(m): zz=z0+(z1-z0)*(i+.5)/m; tub('stone',[(xx+e*.06,C-.52+arcy(d,.70)*.42,zz+d) for d in np.linspace(-.70,.70,9)],.05,5)
+    for e,zz in((1,z0),(-1,z1)):
+        box('stone',x0,C,zz-e*.46,x1,C+.09,zz,c=False,bev=.03); box('stone',x0,C+.09,zz-e*.36,x1,C+.25,zz+e*.07,c=False,bev=.05); tub('iron',[(x0,C+.13,zz+e*.07),(x1,C+.13,zz+e*.07)],.045,6)
+        mx=(x0+x1)/2
+        for q in(-1.35,1.35):   # Ausguss: Eisenmaul mit Lavastrahl
+            tub('iron',[(mx+q,C-.20,zz-e*.05),(mx+q,C-.20,zz+e*.30),(mx+q,C-.24,zz+e*.40)],[.17,.15,.19],10); tub('lava',[(mx+q,C-.21,zz+e*.36),(mx+q,C-.27,zz+e*.50),(mx+q,C-.45,zz+e*.56),(mx+q,C-.85,zz+e*.58)],[.09,.11,.09,.15],8)
+    for xx in(x0-.21,x1+.21):
+        for zz in(z0-.21,z1+.21):
+            box('stone',xx-.30,C,zz-.30,xx+.30,C+.42,zz+.30,c=False,bev=.05); lathe('stone',xx,zz,[(C+.42,.24),(C+.50,.27),(C+.56,.20),(C+.78,.15),(C+.90,.22),(C+.96,.24),(C+1.0,.18)],8,cap=False); lathe('gold',xx,zz,[(C+.98,.10),(C+1.04,.14),(C+1.13,.15),(C+1.22,.10),(C+1.38,.012)],8); cyl(xx,zz,.3,C,C+1.4)
+    for i in range(16):
+        q=U(0,2*(x1-x0+z1-z0)); a,b=x1-x0,z1-z0; o=U(.12,.42); xx,zz=(x0+q,z0+o) if q<a else (x1-o,z0+q-a) if q<a+b else (x1-q+a+b,z1-o) if q<2*a+b else (x0+o,z1-q+2*a+b)
+        rockp(min(x1-.1,max(x0+.1,xx)),C-.78,min(z1-.1,max(z0+.1,zz)),U(.14,.36),'rock',.5)
 for x0,x1 in((-11,-6.5),(6.5,11)):
     lava(x0,-349,x1,-321,C-.75)
-    for za,zb in((-349,-337),(-333.4,-321)):
-        quad('stone',(x0,C-2.2,zb),(0,0,za-zb),(0,2.2,0)); quad('stone',(x1,C-2.2,za),(0,0,zb-za),(0,2.2,0))
-        quad('stone',(x0,C-2.2,zb),(x1-x0,0,0) ,(0,2.2,0)) if 0 else None
-        quad('stone',(x1,C-2.2,zb),(x0-x1,0,0),(0,2.2,0)); quad('stone',(x0,C-2.2,za),(x1-x0,0,0),(0,2.2,0))
-        for xx in(x0,x1): box('stone',xx-.16,C,za,xx+.16,C+.16,zb,c=False,bev=.04)
+    for za,zb in((-349,-337),(-333.4,-321)): becken(x0,za,x1,zb)
 for s in(1,-1):
     wallx('z',F1,F0,s*17.6,1.2,C-1,C+14,[(-326-8.5*i,1.9,C+2.2,C+4.4) for i in range(3)]); 
     for i in range(3): masswerk((s*17.6,0,-326-8.5*i),(0,0,1),(-s,0,0),1.9,C+2.2,C+4.4); light(s*16.4,C+4.8,-326-8.5*i,70,(1,.50,.18),.8)
@@ -324,6 +356,7 @@ gang(3.2,-355.6,-359.6,C+3.9,(-356.1,-359.0))
 rings=[.01,1.6,3.2,4.8,6.4,8,9.6,11.2,12.8,14.4,16]; V=[(r*math.sin(a),C,Z2+r*math.cos(a)) for r in rings for a in np.linspace(0,2*math.pi,65)[:-1]]; G().add(V,[(j*64+i,(j+1)*64+i,(j+1)*64+(i+1)%64,j*64+(i+1)%64) for j in range(len(rings)-1) for i in range(64)],'floor'); FLO.append(['c',0,Z2,16.1,C])
 lathe('stone',0,Z2,[(C,15.9),(C+.14,16.0),(C+.14,16.25),(C-.2,16.3),(C-.8,16.4)],64,cap=False)
 rr=[16.2,17.4,18.8,20.2,21.2]; V=[(r*math.sin(a),C-.42,Z2+r*math.cos(a)) for r in rr for a in np.linspace(0,2*math.pi,65)[:-1]]; G().add(V,[(j*64+i,(j+1)*64+i,(j+1)*64+(i+1)%64,j*64+(i+1)%64) for j in range(len(rr)-1) for i in range(64)],'lava')
+for i in range(44): a=U(0,6.28); q=U(16.5,16.9) if i%2 else U(20.4,21.0); rockp(q*math.sin(a),C-.46,Z2+q*math.cos(a),U(.16,.42),'rock',.5)
 for r in(5.2,5.6,10.4): tub('gold',[(r*math.sin(a),C+.005,Z2+r*math.cos(a)) for a in np.linspace(0,6.2832,65)],.035,5,cap=False)
 for i in range(8): a=i*math.pi/4+.39; tub('gold',[(5.6*math.sin(a),C+.005,Z2+5.6*math.cos(a)),(10.4*math.sin(a),C+.005,Z2+10.4*math.cos(a))],.03,5); a+=.39; tub('gold',[(10.4*math.sin(a+q),C+.005,Z2+(10.4)*math.cos(a+q)) if k==0 else ((10.4+3.2*(1-abs(q)/.3))*math.sin(a+q),C+.005,Z2+(10.4+3.2*(1-abs(q)/.3))*math.cos(a+q)) for k,q in((1,-.3),(1,0),(1,.3))],.03,5)
 N=20
