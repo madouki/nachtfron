@@ -14,7 +14,7 @@ export const ABS = { L: 46, s: [{ t: 0, k: [[0, -2.4, 2.4, 20, 4, 7.6, -20], [23
 // Abspann aus dem Spielstand: d = { tote, figur, zeit, tode, stufe }
 export function abspann(e, d) {
   const B = [['h', 'Nachtfron', 'Der letzte Läuter'], ['Heimgeläutet', 'Der Kantor', 'Die Gussmutter', 'Der Türmer', 'Der Nachtmahr', ...(d.tote ? [`und ${d.tote.toLocaleString('de')} Verstummte`] : [])], ['Geläutet hat', d.figur, d.zeit, d.tode, d.stufe], ['Ein Spiel von', 'madouki'], ['Gebaut mit', 'Claude', 'Blender', 'three.js'],
-    ['Musik', 'Orchesterklänge aus FluidR3 GM', 'von Frank Wen'], ['Aus Nachtmahr Remastered', 'Der Nachtmahr', 'Die Musik im Glasturm', 'Das Räderwerk der Uhrwerkhalle'], ['Schriften', 'Grenze Gotisch', 'Spectral'], ['h', 'Schlaft gut.', 'Die Glocken halten jetzt Wache.']];
+    ['Musik', 'Orchesterklänge aus FluidR3 GM', 'von Frank Wen'], ['Aus Nachtmahr Remastered', 'Der Nachtmahr', 'Die Musik im Glasturm', 'Das Räderwerk der Uhrwerkhalle', 'Der Drehtunnel'], ['Schriften', 'Grenze Gotisch', 'Spectral'], ['h', 'Schlaft gut.', 'Die Glocken halten jetzt Wache.']];
   e.replaceChildren(...B.map(([a, ...r]) => { const s = document.createElement('div'); if (a === 'h') s.className = 'g'; for (const [i, x] of (a === 'h' ? r : [a, ...r]).entries()) { const q = document.createElement(i ? 'p' : 'h3'); q.textContent = x; s.append(q); } return s; }));
 }
 // Rollt ueber die ganze Laenge; mit reduzierter Bewegung blenden die Tafeln stattdessen nacheinander

@@ -54,6 +54,7 @@ float n(vec2 p){vec2 i=floor(p),f=p-i;return texture2D(rn,(i+f*f*(3.-2.*f)+.5)/2
   }));
 }
 export const LV = {};
+export const TUN = -760, imTurm = z => z < -600 && z > TUN; // dahinter liegt der Drehtunnel
 export async function loadAll(onp, low) {
   LV.low = low;
   const L = new T.LoadingManager(), gl = new GLTFLoader(L), tl = new T.TextureLoader(L), files = ['castle', 'hero', 'ghoul', 'knight', 'wraith', 'boss', 'under', 'diver', 'stoker', 'founder', 'tower', 'cog', 'garg', 'warden', 'ringer', 'kraehe', 'extra', 'glasturm'], tot = Object.fromEntries(files.map(f => [f, window.__sizes[FIG(f) + (low ? '_lo' : '')]])), got = {};
@@ -259,7 +260,7 @@ export function collide(p, r, h = 1.7, wahr = p.y) { // b[6]: Kante zum Aufsprin
   for (const c of cylN(p.z)) { if (c[4] < y0 || c[3] > y1) continue; const dx = p.x - c[0], dz = p.z - c[1], d = Math.hypot(dx, dz), m = c[2] + r; if (d < m && d > 1e-5) { p.x = c[0] + dx / d * m; p.z = c[1] + dz / d * m; } }
   if (p.z < -152 && p.z > -230 && p.y > 3) { const dx = p.x, dz = p.z + 173, d = Math.hypot(dx, dz), m = 19.9 - r; if (d > m && !(Math.abs(p.x) < 3 && p.z > -156)) { p.x = dx / d * m; p.z = -173 + dz / d * m; } }
   if (p.z < -362 && p.z > -410) { const dx = p.x, dz = p.z + 380, d = Math.hypot(dx, dz), m = 15.7 - r; if (d > m && !(Math.abs(p.x) < 2.9 && p.z > -366.5)) { p.x = dx / d * m; p.z = -380 + dz / d * m; } }
-  if (p.z < -600) turmWand(p, r); else if (p.z < -541 && p.y > 43) { const dx = p.x, dz = p.z + 556, d = Math.hypot(dx, dz), m = 16.5 - r; if (d > m && !(Math.abs(p.x) < 2.9 && p.z > -542.5)) { p.x = dx / d * m; p.z = -556 + dz / d * m; } }
+  if (p.z < TUN) return; if (p.z < -600) turmWand(p, r); else if (p.z < -541 && p.y > 43) { const dx = p.x, dz = p.z + 556, d = Math.hypot(dx, dz), m = 16.5 - r; if (d > m && !(Math.abs(p.x) < 2.9 && p.z > -542.5)) { p.x = dx / d * m; p.z = -556 + dz / d * m; } }
   if (p.z < -354.8 && p.z > -365.5) p.x = Math.max(-3.05 + r, Math.min(3.05 - r, p.x));
   if (p.z < -149.8 && p.z > -156 && p.y > 3) p.x = Math.max(-3.3 + r, Math.min(3.3 - r, p.x)) * (p.z > -153.4 ? 1 : 0) + (p.z > -153.4 ? 0 : p.x);
 }
@@ -294,12 +295,12 @@ const INNER = { nave: ['klein', 'carpet', 'wood', 'wax', 'iron', 'glass', 'floor
 export function nahSort(W, cam) { const c = cam.position; for (const o of W.group.children) if (o.visible) { const b = o.geometry.boundingBox ?? (o.geometry.computeBoundingBox(), o.geometry.boundingBox), m = o.userData; const dx = Math.max(b.min.x - c.x, 0, c.x - b.max.x), dy = Math.max(b.min.y - c.y, 0, c.y - b.max.y), dz = Math.max(b.min.z - c.z, 0, c.z - b.max.z), mx = m.mx ??= (b.min.x + b.max.x) / 2, mz = m.mz ??= (b.min.z + b.max.z) / 2; o.nah = 1 + Math.sqrt(dx * dx + dy * dy + dz * dz) + Math.hypot(mx - c.x, mz - c.z) * .15; } }
 export function cull(W, cam, low) {
   { const dk = cam.position.z < -153; if (W.dk !== dk) { W.dk = dk; for (const o of W.group.children) { o.userData.rs ??= o.receiveShadow; o.receiveShadow = !dk && o.userData.rs; } } } // Hinter der Kathedrale ist der Mond aus: keine Schatten abtasten
-  const z = cam.position.z, y = cam.position.y, UN = { crypt: 1, forge: 1, pit: 1, spire: 1, clock: 1, belfry: 1, glas: 1 }, aufKrone = z < -600 && y > 52, imGlas = z < -600, deep = z < -230, high = z < -410, inBoss = z < -152.5 && y > 3, inNave = z < -97 && !inBoss && y > 3, back = -Math.sin(cam.rotation.y);
-  W.burg.visible = !imGlas && (high && (z > -486 || z < -521)) || (!deep && !inNave && !inBoss); W.burg.scale.setScalar(high ? 1.75 : 1.7); W.burg.position.set(high ? -10 : 70, high ? -2 : -38, z - (high ? 300 : 285));
-  kerzenNah(W, z, low ? 40 : 80); if (W.sky) W.sky.visible = !deep || high && (!imGlas || aufKrone); W.shaft6.visible = W.krist.visible = imGlas && !aufKrone; if (W.krone) { W.krone.visible = aufKrone; W.glasZier.visible = imGlas && !aufKrone; }
+  const z = cam.position.z, y = cam.position.y, UN = { crypt: 1, forge: 1, pit: 1, spire: 1, clock: 1, belfry: 1, glas: 1 }, tun = z < TUN, aufKrone = imTurm(z) && y > 52, imGlas = imTurm(z), deep = z < -230, high = z < -410, inBoss = z < -152.5 && y > 3, inNave = z < -97 && !inBoss && y > 3, back = -Math.sin(cam.rotation.y);
+  W.burg.visible = !imGlas && !tun && (high && (z > -486 || z < -521)) || (!deep && !inNave && !inBoss); W.burg.scale.setScalar(high ? 1.75 : 1.7); W.burg.position.set(high ? -10 : 70, high ? -2 : -38, z - (high ? 300 : 285));
+  kerzenNah(W, z, low ? 40 : 80); if (W.sky) W.sky.visible = !tun && (!deep || high && (!imGlas || aufKrone)); W.shaft6.visible = W.krist.visible = imGlas && !aufKrone; if (W.krone) { W.krone.visible = aufKrone; W.glasZier.visible = imGlas && !aufKrone; }
   let si = null; if (low && LV.sicht && LV.sicht.n === W.group.children.length) { const b = Math.floor(z / LV.sicht.schritt); if (b !== W.sb) { W.sb = b; const a = LV.sicht.z, L = [a[b], a[b - 1], a[b + 1]]; W.si = L[0] ? new Set(L.flatMap(q => q ?? [])) : null; } si = W.si; } let ix = -1;
   for (const o of W.group.children) {
-    ix++; if (si && !si.has(ix)) { o.visible = false; continue; } // vorab berechnet: von hier aus nie zu sehen
+    ix++; if (tun) { o.visible = false; continue; } if (si && !si.has(ix)) { o.visible = false; continue; } // vorab berechnet: von hier aus nie zu sehen
     const { zone, k } = o.userData; let v = true; if (deep || UN[zone]) { o.visible = deep && !!UN[zone] && (imGlas || zone === 'glas' ? imGlas && !aufKrone && zone === 'glas' : zone === 'spire' ? high : zone === 'clock' ? high && !(z > -429) : zone === 'belfry' ? high && (z < -505 || !low) : high ? false : zone === 'crypt' ? z > (GROB[k] ? -340 : -326) : zone === 'forge' ? z < -262 && z > (GROB[k] ? -385 : -372) : z < (GROB[k] ? -320 : -330)); if (low && o.visible && high && !imGlas && o.userData.z1 !== undefined && (k === 'klein' || k === 'gold' || k === 'iron' || k === 'wax' || k === 'black' || k === 'stone')) { const f = k === 'stone' ? 58 : 34; if (z - o.userData.z1 > f || o.userData.z0 - z > f * .7) o.visible = false; } continue; }
     if (inBoss) v = zone === 'boss' || (zone === 'nave' && (!low || W.offen && GROB[k])) || (zone === 'stair' && W.offen && GROB[k] === 1); else if (inNave) v = zone === 'nave' || (zone === 'boss' && k !== 'roof' && (z < -128 || W.offen && GROB[k])) || ((zone === 'stair' || zone === 'yard') && (z > -112 || GROB[k] === 1)); // die Eingangswand gehoert zur Treppe und bleibt im ganzen Schiff zu sehen
     else { if (INNER[zone]?.includes(k)) v = zone === 'nave' && z < -76 && !(low && z > -88 && k !== 'floor' && k !== 'stone'); if (zone === 'grave') v = z > -46; if (zone === 'bridge') v = z > -52; if (zone === 'yard' && ['wood', 'wax', 'floor'].includes(k)) v = z < -12; if (zone === 'stair' && k === 'floor') v = z < -60; }
@@ -309,7 +310,7 @@ export function cull(W, cam, low) {
     if (W.film === 'auf' && LV.low && (zone === 'stair' || zone === 'boss' || zone === 'nave' && k !== 'roof' || k === 'klein' && zone === 'yard')) v = false; // vom Gottesacker aus hinter den Mauern
     o.visible = v;
   }
-  W.shaft5.visible = W.fall.visible = !inNave && !inBoss && !deep && z < -12; W.shaft3.visible = inBoss && !deep; W.shaft2.visible = deep && z > -358; W.shaft4.visible = high && z < -484 && z > -526; W.lift.visible = W.liftOn && z < -350 && !high; W.lohe.visible = z < -300 && z > -404; W.shaft.visible = z < -90 && !inBoss && !deep; W.pool.visible = z < -90 && !deep; W.petals.visible = z < -34 && z > -99; W.nebel.visible = !(inNave || inBoss || deep && !high) && !(high && z < -486 && z > -522) && !imGlas;
+  W.shaft5.visible = W.fall.visible = !inNave && !inBoss && !deep && z < -12; W.shaft3.visible = inBoss && !deep; W.shaft2.visible = deep && z > -358; W.shaft4.visible = high && z < -484 && z > -526; W.lift.visible = W.liftOn && z < -350 && !high; W.lohe.visible = z < -300 && z > -404; W.shaft.visible = z < -90 && !inBoss && !deep; W.pool.visible = z < -90 && !deep; W.petals.visible = z < -34 && z > -99; W.nebel.visible = !(inNave || inBoss || deep && !high) && !(high && z < -486 && z > -522) && !imGlas && !tun;
   const f = W.flames, lo = z - (inNave || inBoss || deep ? 60 : low ? 48 : 85), hi = z + (inNave || inBoss || deep ? 45 : low ? 40 : 70); let a = 0, b = f.z.length; while (a < b && f.z[a] > hi) a++; while (b > a && f.z[b - 1] < lo) b--;
   if (a !== f.a || b !== f.b) { f.a = a; f.b = b; const at = f.geo.attributes.of; at.array.set(f.all.subarray(a * 4, b * 4)); at.needsUpdate = true; f.geo.instanceCount = b - a; }
 }
