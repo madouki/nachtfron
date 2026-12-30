@@ -1,4 +1,5 @@
-// Klang: Alle Stuecke, Klangbetten und Effekte sind mit dem eigenen Synthesizer (quellen/ton) erzeugt.
+// Klang: Klangbetten, Effekte und Stuecke sind mit dem eigenen Synthesizer (quellen/ton) erzeugt.
+// amb5 (Glasturm) und mahr (Krone) stammen aus Nachtmahr Remastered, dort mit dem Soundfont FluidR3 GM (MIT) gespielt.
 // Im Spiel werden sie nur noch abgespielt. So kostet Ton auf schwachen Rechnern fast nichts.
 const B = 'assets/ton/', SR = 24000; let A, aus, mus, mf, eff, vol = .8, M = null, mode = 'none', theme = 0, kampf = 0, drang = 0;
 const r = (a, b) => a + Math.random() * (b - a);
@@ -43,11 +44,11 @@ export const sfx = (n, v = 1, pos = null, pan = 0, hoch = 0) => {
 };
 // ---- Musik: ein Stueck mit genauer Schleife, der Nachklang ueberlappt den Neuanfang. Gefecht und Endspurt liegen als zweite Spur darueber.
 let spieler = null, soll = '';
-const HART = { boss: 1, boss2: 1, forge: 1, forge2: 1, watch: 1, watch2: 1, glock: 1, sieg: 1, stunde: 1 };
-const name = () => mode === 'amb' ? 'amb' + theme : mode, spur = n => n.startsWith('amb') ? 'k' + n[3] : { boss2: 'dboss2', forge2: 'dforge2', watch2: 'dwatch2', glock: 'dglock' }[n];
+const HART = { boss: 1, boss2: 1, forge: 1, forge2: 1, watch: 1, watch2: 1, glock: 1, sieg: 1, stunde: 1, mahr: 1 };
+const name = () => mode === 'amb' ? 'amb' + theme : mode, spur = n => n.startsWith('amb') ? M.st['k' + n[3]] && 'k' + n[3] : { boss2: 'dboss2', forge2: 'dforge2', watch2: 'dwatch2', glock: 'dglock' }[n];
 function weg(s, z) { if (!s) return; s.g.gain.cancelScheduledValues(A.currentTime); s.g.gain.setTargetAtTime(0, A.currentTime, z); s.ende = 1; setTimeout(() => { for (const t of s.teile) for (const q of t.q) try { q.stop(); } catch { } s.g.disconnect(); }, z * 6000); }
 async function wechsel() {
-  const n = name(); if (!A || n === soll) return; soll = n; if (n === 'none') { weg(spieler, .12); spieler = null; return; } try { await verz(); const b = await lade(n); if (soll !== n) return; const hart = HART[n], alt = spieler; weg(alt, hart ? .10 : .45); const g = A.createGain(); g.connect(mus); const t0 = A.currentTime + (alt && !hart ? .7 : .06), s = spieler = { n, g, t0, teile: [] }; dazu(s, n, b, 1); plan(); const k = spur(n); if (k) lade(k).then(b => { if (spieler === s) { dazu(s, k, b, 0); plan(); mischen(); } }).catch(() => { }); for (const v of { amb1: ['boss'], amb4: ['forge'], amb3: ['watch'], boss: ['boss2'], forge: ['forge2'], watch: ['watch2'], amb0: ['glock'], boss2: ['sieg'], forge2: ['sieg'], watch2: ['sieg'] }[n] ?? []) hol(v).then(() => { if (HART[n]) rahm(v); }).catch(() => { }); } catch { if (soll === n) soll = ''; }
+  const n = name(); if (!A || n === soll) return; soll = n; if (n === 'none') { weg(spieler, .12); spieler = null; return; } try { await verz(); const b = await lade(n); if (soll !== n) return; const hart = HART[n], alt = spieler; weg(alt, hart ? .10 : .45); const g = A.createGain(); g.connect(mus); const t0 = A.currentTime + (alt && !hart ? .7 : .06), s = spieler = { n, g, t0, teile: [] }; dazu(s, n, b, 1); plan(); const k = spur(n); if (k) lade(k).then(b => { if (spieler === s) { dazu(s, k, b, 0); plan(); mischen(); } }).catch(() => { }); for (const v of { amb1: ['boss'], amb4: ['forge'], amb3: ['watch'], amb5: ['mahr'], mahr: ['sieg'], boss: ['boss2'], forge: ['forge2'], watch: ['watch2'], amb0: ['glock'], boss2: ['sieg'], forge2: ['sieg'], watch2: ['sieg'] }[n] ?? []) hol(v).then(() => { if (HART[n]) rahm(v); }).catch(() => { }); } catch { if (soll === n) soll = ''; }
 }
 function dazu(s, n, b, an) { const [l, k] = M.st[n], g = A.createGain(); g.gain.value = an ? k : 0; g.connect(s.g); const j = Math.max(0, Math.floor((A.currentTime - s.t0) / l)); s.teile.push({ n, b, l, k, g, q: new Set(), nr: j, sj: 0, neu: !an, frisch: 1 }); }
 function plan() { if (!A || A.state !== 'running' || !spieler) return; const s = spieler, jetzt = A.currentTime; for (const t of s.teile) { const S = t.b, B = S.bl; if (t.frisch) { t.frisch = 0; const p = jetzt + .2 - s.t0 - t.nr * t.l; if (p > B) t.sj = Math.min(S.n - 1, Math.floor(p / B)); }

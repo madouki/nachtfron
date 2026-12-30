@@ -2,7 +2,7 @@
 
 Ein eigenständiges Gothic-Soulslike für den Browser. **Spielen: https://madouki.github.io/nachtfron/**
 
-Führe die letzte Läuterin mit ihrer Glockengleve vom Friedhof über Brücke und Burghof in die Kathedrale, bis zum Kantor in der Orgelrotunde. Darunter wartet das zweite Gebiet: das ertrunkene Beinhaus, die Gießerei der stummen Glocken und die Gussmutter. Darüber steht das dritte: der Sturmturm mit Dachgrat, Uhrwerkhalle und dem Türmer.
+Führe die letzte Läuterin mit ihrer Glockengleve vom Friedhof über Brücke und Burghof in die Kathedrale, bis zum Kantor in der Orgelrotunde. Darunter wartet das zweite Gebiet: das ertrunkene Beinhaus, die Gießerei der stummen Glocken und die Gussmutter. Darüber steht das dritte: der Sturmturm mit Dachgrat, Uhrwerkhalle und dem Türmer. Dazwischen führt der Glasturm 36 Meter hinauf, und ein Kristall trägt dich weiter zur Krone, wo der Nachtmahr wartet.
 
 | Taste | Aktion |
 | --- | --- |
@@ -27,4 +27,4 @@ Gamepad und Touch werden unterstützt.
 
 Lokal starten: `python3 -m http.server`, dann http://localhost:8000 öffnen.
 
-Gebaut mit Claude, Blender und [three.js](https://threejs.org) (MIT). Schriften: Grenze Gotisch und Spectral (OFL).
+Gebaut mit Claude, Blender und [three.js](https://threejs.org) (MIT). Schriften: Grenze Gotisch und Spectral (OFL). Der Nachtmahr, sein Kampfstück und die Musik im Glasturm stammen aus [Nachtmahr Remastered](https://github.com/madouki/nacht), die Orchesterklänge darin aus dem Soundfont FluidR3 GM von Frank Wen (MIT).
