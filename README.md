@@ -27,4 +27,4 @@ Gamepad und Touch werden unterstützt.
 
 Lokal starten: `python3 -m http.server`, dann http://localhost:8000 öffnen.
 
-Gebaut mit Claude, Blender und [three.js](https://threejs.org) (MIT). Schriften: Grenze Gotisch und Spectral (OFL). Der Nachtmahr, sein Kampfstück und die Musik im Glasturm stammen aus [Nachtmahr Remastered](https://github.com/madouki/nacht), die Orchesterklänge darin aus dem Soundfont FluidR3 GM von Frank Wen (MIT).
+Gebaut mit Claude, Blender und [three.js](https://threejs.org) (MIT). Schriften: Grenze Gotisch und Spectral (OFL). Der Nachtmahr, sein Kampfstück die Musik im Glasturm und das Räderwerk samt Musik der Uhrwerkhalle stammen aus [Nachtmahr Remastered](https://github.com/madouki/nacht), die Orchesterklänge darin aus dem Soundfont FluidR3 GM von Frank Wen (MIT).
