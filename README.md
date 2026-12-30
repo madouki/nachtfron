@@ -21,7 +21,7 @@ Gamepad und Touch werden unterstützt.
 
 ## Aufbau
 
-- `js/`: Spiel, Welt, Figuren und live erzeugter Klang (`stimmung.js`: Schreinfeuer, Mondfenster, Schachtwasser; `ausklang.js`: Outro und Abspann; `drehtunnel.js`: Drehtunnel)
+- `js/`: Spiel, Welt, Figuren und live erzeugter Klang (`stimmung.js`: Schreinfeuer, Mondfenster, Schachtwasser; `ausklang.js`: Outro und Abspann; `drehtunnel.js`: Drehtunnel; `weite.js`: großer Glasturm, Kolosse, Domfront, Sichtprüfung)
 - `assets/`: Modelle und Texturen
 - `blender/`: `.blend`-Dateien und Python-Skripte, aus denen alles gebaut wird
 
