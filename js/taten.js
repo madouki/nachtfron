@@ -14,6 +14,6 @@ export const TATEN = [
   ['neben', 'Aus der Hand', 'Bezwing fünfzehn Gegner mit Nebenwaffen.', 15, 250],
   ['kraehe', 'Rabenjagd', 'Hol zwölf Aschenkrähen vom Himmel.', 12, 200],
   ['mauer', 'Hohle Wände', 'Brich jede rissige Wand auf.', 5, 400],
-  ['el', 'Die Gezeichneten', 'Bezwing alle sechs Gezeichneten.', 6, 500],
+  ['el', 'Die Gezeichneten', 'Bezwing alle sieben Gezeichneten.', 7, 500],
   ['rein', 'Unberührt', 'Besieg einen Boss, ohne getroffen zu werden.', 1, 800]];
 export const stand = (sv, k, ziel, nM, nE) => Math.min(ziel, k === 'kraehe' ? sv.tot.kraehe ?? 0 : k === 'mauer' ? sv.bruch.length : k === 'el' ? sv.el.length : k === 'hand' ? ['glaive', 'dual', 'hammer', 'strang'].reduce((a, w) => a + Math.min(10, sv.tat?.['w_' + w] ?? 0), 0) : sv.tat?.[k] ?? 0);

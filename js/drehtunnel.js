@@ -107,7 +107,7 @@ export function tunnelBau(scene, stoff) {
 // A: Bruecke zum Spiel wie beim Uhrwerk
 export const tunnelBeweglich = p => p.z < DZ && fl.some(f => (p.x - f[1]) ** 2 + (p.z - f[2]) ** 2 < (f[3] + .3) ** 2 && Math.abs(p.y - f[4]) < .6);
 export function tunnelTick(dt, time, A) {
-  if (!U) return; const cz = A.cam.position.z, an = cz < DZ; U.g.visible = an; const p = A.p; if (!an && p.z > DZ) return;
+  if (!U) return; const cz = A.cam.position.z, an = cz < DZ && cz > -1000; U.g.visible = an; const p = A.p; if (!an && (p.z > DZ || p.z < -1000)) return; /* dahinter liegt der Ballsaal */
   U.v += (.055 * (Math.sin(time * .11) > -.55 ? 1 : -1) - U.v) * Math.min(1, dt * .7); U.spin += U.v * dt; U.tun.rotation.x = U.spin; U.s.value = U.spin; const z0 = -848; U.aus.position.z = z0; U.o.value = -z0 / MA; for (const o of U.arm) o.rotation.x = U.spin * o.userData.v * 1.6;
   uHier.value += (p.z - uHier.value) * Math.min(1, dt * (Math.abs(p.z - uHier.value) > 60 ? 99 : 1.6));
   if (dt && !A.film) WZ.forEach((z, i) => { if (Math.abs(p.z - z) < 5 && !(U.gong[i] > time)) { U.gong[i] = time + 90; A.sfx('bell', .6, null, 0, .5); A.ruettel(.12); } }); // die Waechter gruessen mit tiefem Schlag

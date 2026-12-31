@@ -2,7 +2,7 @@
 
 Ein eigenständiges Gothic-Soulslike für den Browser. **Spielen: https://madouki.github.io/nachtfron/**
 
-Führe die letzte Läuterin mit ihrer Glockengleve vom Friedhof über Brücke und Burghof in die Kathedrale, bis zum Kantor in der Orgelrotunde. Darunter wartet das zweite Gebiet: das ertrunkene Beinhaus, die Gießerei der stummen Glocken und die Gussmutter. Darüber steht das dritte: der Sturmturm mit Dachgrat, Uhrwerkhalle und dem Türmer. Dazwischen führt der Glasturm 36 Meter hinauf, und ein Kristall trägt dich mitten in den Traum: durch den Drehtunnel, in dem sich eine ganze Stadt um deinen Weg dreht, zur Krone, wo der Nachtmahr wartet.
+Führe die letzte Läuterin mit ihrer Glockengleve vom Friedhof über Brücke und Burghof in die Kathedrale, bis zum Kantor in der Orgelrotunde. Darunter wartet das zweite Gebiet: das ertrunkene Beinhaus, die Gießerei der stummen Glocken und die Gussmutter. Darüber steht das dritte: der Sturmturm mit Dachgrat, Uhrwerkhalle und dem Türmer. Dazwischen führt der Glasturm 36 Meter hinauf, und ein Kristall trägt dich mitten in den Traum: durch den Drehtunnel, in dem sich eine ganze Stadt um deinen Weg dreht, zur Krone, wo der Nachtmahr wartet. Wer auf halber Höhe des Glasturms in den großen Spiegel tritt, landet im Ballsaal: Dort tanzen Geisterpaare Walzer, und die Kronleuchter hängen nicht so fest, wie sie sollten.
 
 | Taste | Aktion |
 | --- | --- |
@@ -21,10 +21,10 @@ Gamepad und Touch werden unterstützt.
 
 ## Aufbau
 
-- `js/`: Spiel, Welt, Figuren und live erzeugter Klang (`stimmung.js`: Schreinfeuer, Mondfenster, Schachtwasser; `ausklang.js`: Outro und Abspann; `drehtunnel.js`: Drehtunnel; `weite.js`: großer Glasturm, Kolosse, Domfront, Sichtprüfung)
+- `js/`: Spiel, Welt, Figuren und live erzeugter Klang (`stimmung.js`: Schreinfeuer, Mondfenster, Schachtwasser; `ausklang.js`: Outro und Abspann; `drehtunnel.js`: Drehtunnel; `ballsaal.js`: Ballsaal; `weite.js`: großer Glasturm, Kolosse, Domfront, Sichtprüfung)
 - `assets/`: Modelle und Texturen
 - `blender/`: `.blend`-Dateien und Python-Skripte, aus denen alles gebaut wird
 
 Lokal starten: `python3 -m http.server`, dann http://localhost:8000 öffnen.
 
-Gebaut mit Claude, Blender und [three.js](https://threejs.org) (MIT). Schriften: Grenze Gotisch und Spectral (OFL). Der Nachtmahr, sein Kampfstück die Musik im Glasturm das Räderwerk samt Musik der Uhrwerkhalle und der Drehtunnel samt Musik stammen aus [Nachtmahr Remastered](https://github.com/madouki/nacht), die Orchesterklänge darin aus dem Soundfont FluidR3 GM von Frank Wen (MIT).
+Gebaut mit Claude, Blender und [three.js](https://threejs.org) (MIT). Schriften: Grenze Gotisch und Spectral (OFL). Der Nachtmahr, sein Kampfstück, die Musik im Glasturm, das Räderwerk samt Musik der Uhrwerkhalle, der Drehtunnel samt Musik und der Geisterball samt Walzer stammen aus [Nachtmahr Remastered](https://github.com/madouki/nacht), die Orchesterklänge darin aus dem Soundfont FluidR3 GM von Frank Wen (MIT).

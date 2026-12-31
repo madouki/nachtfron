@@ -1,5 +1,5 @@
 // Klang: Klangbetten, Effekte und Stuecke sind mit dem eigenen Synthesizer (quellen/ton) erzeugt.
-// amb5 (Glasturm), amb6 (Uhrwerkhalle), amb7 (Drehtunnel) und mahr (Krone) stammen aus Nachtmahr Remastered, dort mit dem Soundfont FluidR3 GM (MIT) gespielt.
+// amb5 (Glasturm), amb6 (Uhrwerkhalle), amb7 (Drehtunnel), amb8 (Ballsaal) und mahr (Krone) stammen aus Nachtmahr Remastered, dort mit dem Soundfont FluidR3 GM (MIT) gespielt.
 // Im Spiel werden sie nur noch abgespielt. So kostet Ton auf schwachen Rechnern fast nichts.
 const B = 'assets/ton/', SR = 24000; let A, aus, mus, mf, eff, vol = .8, M = null, mode = 'none', theme = 0, kampf = 0, drang = 0;
 const r = (a, b) => a + Math.random() * (b - a);
