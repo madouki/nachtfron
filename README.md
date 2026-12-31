@@ -21,7 +21,7 @@ Gamepad und Touch werden unterstützt.
 
 ## Aufbau
 
-- `js/`: Spiel, Welt, Figuren und live erzeugter Klang (`stimmung.js`: Schreinfeuer, Mondfenster, Schachtwasser; `ausklang.js`: Outro und Abspann; `drehtunnel.js`: Drehtunnel; `ballsaal.js`: Ballsaal; `dom.js`: Gewölbe der Kathedrale und Kuppel der Orgelrotunde; `weite.js`: großer Glasturm, Kolosse, Domfront, Sichtprüfung)
+- `js/`: Spiel, Welt, Figuren und live erzeugter Klang (`stimmung.js`: Schreinfeuer, Mondfenster, Schachtwasser; `ausklang.js`: Outro und Abspann; `drehtunnel.js`: Drehtunnel; `ballsaal.js`: Ballsaal; `dom.js`: Gewölbe von Kathedrale und Gießerei, Kuppeln, Himmelsuhr, Glockenstuhl, Dorf im Tal; `weite.js`: großer Glasturm, Kolosse, Domfront, Sichtprüfung)
 - `assets/`: Modelle und Texturen
 - `blender/`: `.blend`-Dateien und Python-Skripte, aus denen alles gebaut wird
 
