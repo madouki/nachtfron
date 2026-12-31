@@ -17,6 +17,15 @@ SC.fog_vertex = `#ifdef USE_FOG\nvFW=(inverse(viewMatrix)*mvPosition).xyz;\n#end
 SC.fog_pars_fragment = `#ifdef USE_FOG\nvarying vec3 vFW;uniform vec3 fogColor;uniform float fogDensity;uniform float fogNear;uniform float fogFar;\n#endif`;
 // fogColor = Grundton, fogDensity = Dichte; Mondanteil fest verrechnet
 SC.fog_fragment = `#ifdef USE_FOG
+#ifdef LOWK
+{ // Schwache Stufe: dieselbe Kurve mit Quadraten statt mit exp, pow und normalize
+vec3 fd=vFW-cameraPosition;float fq=dot(fd,fd),fi=inversesqrt(max(fq,1e-6)),fl=fq*fi;
+float hm=max(0.,1.-max(0.,(vFW.y+cameraPosition.y)*.5+2.)*.006875);hm*=hm;hm*=hm;hm*=hm;float low=max(0.,1.-max(0.,vFW.y+3.)*.04);low*=low;low*=low;
+float ff=max(0.,1.-fl*fogDensity*(.35+hm*.9+low*.6)*.125);ff*=ff;ff*=ff;ff=1.-ff*ff;
+float ms=max(dot(fd,vec3(-.34,.40,-.85))*fi,0.),m2=ms*ms;ms*=m2*m2;
+gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*(1.+ms*vec3(3.1,2.0,2.2)),ff);
+if(!(dot(gl_FragColor.rgb,vec3(1.))<500.))gl_FragColor.rgb=vec3(0.);}
+#else
 vec3 fd=vFW-cameraPosition;float fl=length(fd);vec3 fn=fd/max(fl,.001);
 float hm=exp(-max(0.,(vFW.y+cameraPosition.y)*.5+2.)*.055);float low=exp(-max(0.,vFW.y+3.)*.16);
 float ff=1.-exp(-fl*fogDensity*(.35+hm*.9+low*.6));
@@ -24,9 +33,14 @@ float ms=pow(max(dot(fn,vec3(-.34,.40,-.85)),0.),5.);
 vec3 fc=fogColor*(1.+ms*vec3(3.1,2.0,2.2));
 gl_FragColor.rgb=mix(gl_FragColor.rgb,fc,ff);
 if(!(dot(gl_FragColor.rgb,vec3(1.))<500.))gl_FragColor.rgb=vec3(0.);
+#endif
 #endif`;
 const canvas = (w, h, f, srgb = true) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
 let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// Lampe und Trefferblitz: ist das Licht aus oder der Bildpunkt ausser Reichweite, wird nichts gerechnet. Dasselbe fuer den Mond hinter Mauern
+{ const k = 'lights_fragment_begin', c = SC[k], P1 = 'getPointLightInfo( pointLight, geometryPosition, directLight );', D1 = 'getDirectionalLightInfo( directionalLight, directLight );', RE = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  const huell = (t, kopf, wenn) => { const a = t.indexOf(kopf), b = t.indexOf(RE, a); return a < 0 || b < 0 ? t : t.slice(0, a) + `if ( ${wenn} ) { ` + t.slice(a, b + RE.length) + ' }' + t.slice(b + RE.length); };
+  SC[k] = huell(huell(c, P1, 'pointLight.color.r + pointLight.color.g > 0. && dot( pointLight.position - geometryPosition, pointLight.position - geometryPosition ) < pointLight.distance * pointLight.distance'), D1, 'directionalLight.color.r + directionalLight.color.b > 0.'); }
 export const softTex = () => canvas(256, 256, (g) => { for (let i = 0; i < 46; i++) { const a = R() * 6.28, r = R() * 62, x = 128 + r * Math.cos(a), y = 128 + r * Math.sin(a), s = 26 + R() * 40, q = g.createRadialGradient(x, y, 0, x, y, s); q.addColorStop(0, 'rgba(255,255,255,.075)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 256, 256); } });
 export const dotTex = () => canvas(64, 64, g => { const q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(.35, 'rgba(255,255,255,.42)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); });
 // Rauschgitter als Textur: ein Zugriff statt vier Sinus-Hashes je Oktave
@@ -117,6 +131,8 @@ function zifferBild() {
 }
 // Gruenspan setzt sich auf dem Messing in Flecken ab
 const PAT = new T.Color(.085, .20, .155), patina = (x, y, z, c) => { const q = Math.sin(x * 2.9 + 1.7 * Math.sin(y * 3.7 + z)) * Math.sin(y * 3.1 + 1.3 * Math.sin(z * 2.3 + x * 1.9)) + .35 * Math.sin(x * 11 + y * 13 + z * 7), k = Math.min(1, Math.max(0, (q - .12) / .75)) * .75; return [c.r + (PAT.r - c.r) * k, c.g + (PAT.g - c.g) * k, c.b + (PAT.b - c.b) * k]; };
+// Schwache Stufe: hier sieht man die Mauern nur von vorn, die Rueckseiten mitzuzeichnen kostete auf dem N5100 die halbe Wandzeit. Beinhaus, Grube und Rotunde brauchen beide Seiten (geprueft per Bildvergleich)
+const EINS = new Set(['grave', 'bridge', 'yard', 'stair', 'nave', 'forge', 'spire', 'clock']);
 export function buildWorld(scene) {
   const X = LV.tex, W = { props: {} };
   const NASS = `#ifdef LOWK
@@ -156,12 +172,12 @@ ${NASS}`); }; return m; };
   const std = (n, o = {}) => bake(altern(n, Mat({ map: X[n + 'c'], normalMap: X[n + 'n'], roughnessMap: X[n + 'r'], metalness: 0, normalScale: new T.Vector2(1.1, 1.1), ...o })));
   const pl = (c, me, ro, o = {}) => bake(Mat({ color: new T.Color(...c), metalness: me, roughness: ro, normalMap: X.grunge_n, ...o }));
   const gt = X.glas, rt = X.rose, glow = (t, k) => new T.MeshBasicMaterial({ map: t, color: new T.Color(k, k, k), side: T.DoubleSide });
-  const M = { wall: std('wall', { side: T.DoubleSide }), fresko: std('wall', { side: T.DoubleSide, map: fresko() }), floor: std('floor'), stone: std('stone'), rock: std('rock', { flatShading: false }), dirt: std('dirt'), roof: std('roof', { side: T.DoubleSide }), wood: std('wood'), carpet: pl([.17, .014, .022], 0, 1, { normalMap: X.fab_n, map: X.grunge }), iron: pl([.045, .046, .052], .75, .55), gold: pl([.55, .35, .13], .9, .38, { emissive: new T.Color(.035, .02, .006) }), messing: pl([.46, .285, .095], .9, .36, { map: LV.low ? null : X.grunge, emissive: LV.low ? new T.Color(.030, .018, .005) : new T.Color(.125, .078, .026) }), feuer: FEUER(gt), glasa: BUNT(X.glasa), glasb: BUNT(X.glasb), glasc: BUNT(X.glasc), ziffer: new T.MeshBasicMaterial({ map: zifferBild(), color: new T.Color(1.0, .90, .84), side: T.DoubleSide }), bronze: pl([.20, .135, .075], .85, .48, { emissive: new T.Color(.012, .010, .006) }), tin: pl([.50, .51, .54], .9, .33, { emissive: new T.Color(.02, .021, .026) }), wax: pl([.72, .62, .46], 0, .6, { emissive: new T.Color(.10, .045, .012) }), bark: pl([.055, .045, .04], 0, 1), black: new T.MeshBasicMaterial({ color: 0x010101 }), banner: bake(Mat({ map: X.banner, normalMap: X.fab_n, side: T.DoubleSide, roughness: 1 })), glass: glow(gt, 1.35), rose: glow(rt, 2.6), lit: new T.MeshBasicMaterial({ color: new T.Color(2.6, 1.15, .32) }), vine: pl([.05, .034, .028], 0, .95), leaf: pl([.045, .085, .038], 0, .75, { side: T.DoubleSide }), rose_: pl([.42, .012, .03], 0, .55, { emissive: new T.Color(.05, .001, .004) }), lava: LAVA, water: WATER, ember: GLUT };
+  const M = { wall: std('wall', { side: T.DoubleSide }), ...(LV.low ? { wand: std('wall', { side: T.FrontSide, shadowSide: T.DoubleSide }) } : {}), fresko: std('wall', { side: T.DoubleSide, map: fresko() }), floor: std('floor'), stone: std('stone'), rock: std('rock', { flatShading: false }), dirt: std('dirt'), roof: std('roof', { side: T.DoubleSide }), wood: std('wood'), carpet: pl([.17, .014, .022], 0, 1, { normalMap: X.fab_n, map: X.grunge }), iron: pl([.045, .046, .052], .75, .55), gold: pl([.55, .35, .13], .9, .38, { emissive: new T.Color(.035, .02, .006) }), messing: pl([.46, .285, .095], .9, .36, { map: LV.low ? null : X.grunge, emissive: LV.low ? new T.Color(.030, .018, .005) : new T.Color(.125, .078, .026) }), feuer: FEUER(gt), glasa: BUNT(X.glasa), glasb: BUNT(X.glasb), glasc: BUNT(X.glasc), ziffer: new T.MeshBasicMaterial({ map: zifferBild(), color: new T.Color(1.0, .90, .84), side: T.DoubleSide }), bronze: pl([.20, .135, .075], .85, .48, { emissive: new T.Color(.012, .010, .006) }), tin: pl([.50, .51, .54], .9, .33, { emissive: new T.Color(.02, .021, .026) }), wax: pl([.72, .62, .46], 0, .6, { emissive: new T.Color(.10, .045, .012) }), bark: pl([.055, .045, .04], 0, 1), black: new T.MeshBasicMaterial({ color: 0x010101 }), banner: bake(Mat({ map: X.banner, normalMap: X.fab_n, side: T.DoubleSide, roughness: 1 })), glass: glow(gt, 1.35), rose: glow(rt, 2.6), lit: new T.MeshBasicMaterial({ color: new T.Color(2.6, 1.15, .32) }), vine: pl([.05, .034, .028], 0, .95), leaf: pl([.045, .085, .038], 0, .75, { side: T.DoubleSide }), rose_: pl([.42, .012, .03], 0, .55, { emissive: new T.Color(.05, .001, .004) }), lava: LAVA, water: WATER, ember: GLUT };
   W.mat = M; const plain = {}, g = LV.gltf.castle.scene; for (const o of [...LV.gltf.under.scene.children, ...LV.gltf.tower.scene.children, ...LV.gltf.extra.scene.children, ...LV.gltf.glasturm.scene.children]) g.add(o); const grp = new T.Group(); W.group = grp;
   W.stoff = k => plain[k] ??= (() => { const b = M[k]; if (b.isMeshBasicMaterial || b.isShaderMaterial) return b; const c = b.clone(); c.onBeforeCompile = () => { }; if (LV.low && b.userData.me) bake(c, 1); c.emissive = new T.Color(.012, .012, .015).add(b.emissive); return c; })();
   [...g.children].forEach(o => {
     const nm = o.name; if (nm.startsWith('prop_')) { o.traverse(q => { if (q.isMesh) { const k = q.material.name; q.material = W.stoff(k); q.castShadow = q.receiveShadow = true; } }); if (LV.low) buendel(o, M, plain, bake); W.props[nm.slice(5)] = o; return; }
-    const k = nm.slice(nm.indexOf('_') + 1); o.userData = { zone: nm.split('_')[0], k }; o.material = M[k === 'wall' && nm.startsWith('glas_') ? 'fresko' : k] ?? M.stone; o.castShadow = !['glass', 'rose', 'lit', 'black', 'carpet', 'dirt', 'wax', 'leaf', 'rose_', 'vine', 'gold', 'messing', 'feuer', 'ziffer', 'glasa', 'glasb', 'glasc', 'lava', 'water', 'fall'].includes(k) && !/^(crypt|forge|pit|spire|clock|belfry|glas)_/.test(nm); o.receiveShadow = true; o.matrixAutoUpdate = false; o.updateMatrix(); grp.add(o);
+    const k = nm.slice(nm.indexOf('_') + 1); o.userData = { zone: nm.split('_')[0], k }; o.material = M[k === 'wall' ? nm.startsWith('glas_') ? 'fresko' : LV.low && EINS.has(o.userData.zone) ? 'wand' : k : k] ?? M.stone; o.castShadow = !['glass', 'rose', 'lit', 'black', 'carpet', 'dirt', 'wax', 'leaf', 'rose_', 'vine', 'gold', 'messing', 'feuer', 'ziffer', 'glasa', 'glasb', 'glasc', 'lava', 'water', 'fall'].includes(k) && !/^(crypt|forge|pit|spire|clock|belfry|glas)_/.test(nm); o.receiveShadow = true; o.matrixAutoUpdate = false; o.updateMatrix(); grp.add(o);
   }); if (LV.low) { schmelz(grp, M, bake); split(grp); } scene.add(grp);
   KERZ.length = 0; for (const [x, z, y] of KAND) { const p = new T.Vector3(x, y, z), f = floorAt(x, z, y + .5); if (Math.abs(f - y) > .4) continue; p.y = f; collide(p, .38); if (Math.hypot(p.x - x, p.z - z) > .5) continue; const k = { x: p.x, y: f, z: p.z, i: KERZ.length, on: true }; KERZ.push(k); for (const [a, h, s] of [[0, 1.42, .95], [-.21, 1.27, .75], [.21, 1.27, .75]]) { const q = [k.x + a, k.y + h, k.z, s]; q.kz = k; LV.flame.push(q); } }
   // Flammen
