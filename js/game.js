@@ -496,16 +496,22 @@ function handTick(dt) { const p = P.a.pos; hands = hands.filter(h => { h.t += dt
 // ---------- Windboeen auf dem Dachgrat, Pendel in der Uhrwerkhalle
 let gust = { t: 3, on: 0, d: 1 }, pendP = [], gearP = [], fog3, windV = 0;
 // Uhrwerk: alle Raeder haben dasselbe Zahnmass und werden aus dem Winkel ihres Nachbarn berechnet, so greifen die Zaehne wirklich ineinander
-const ZM = .13, uhrT = []; function radKette(x, y, z, ry, sk, a, b, w, L) { const o = new T.Group(); o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(sk); const Q = []; for (const [N, el, th] of L) { const g = W.props[N === 58 ? 'kranz58' : 'rad' + N].clone(), r = N * ZM / 2, p = el < 0 ? { x: 0, y: 0 } : { x: Q[el].x + (Q[el].r + r) * Math.sin(th), y: Q[el].y + (Q[el].r + r) * Math.cos(th) }; g.position.set(p.x, p.y, 0); o.add(g); Q.push({ g, N, r, el, th, x: p.x, y: p.y, f: 1.5 * 2 * Math.PI / (4 * N), a: 0 }); } scene.add(o); gearP.push({ o, Q, a, b, w }); }
+const ZM = .13, uhrT = []; function radKette(x, y, z, ry, sk, a, b, w, L) { const o = new T.Group(); o.position.set(x, y, z); o.rotation.y = ry; o.scale.setScalar(sk); const Q = []; for (const [N, el, th] of L) { const g = W.props[N === 58 ? 'kranz58' : 'rad' + N].clone(), r = N * ZM / 2, p = el < 0 ? { x: 0, y: 0 } : { x: Q[el].x + (Q[el].r + r) * Math.sin(th), y: Q[el].y + (Q[el].r + r) * Math.cos(th) }; g.position.set(p.x, p.y, 0); o.add(g); Q.push({ g, N, r, el, th, x: p.x, y: p.y, f: 1.5 * 2 * Math.PI / (4 * N), a: 0 }); } scene.add(o); o.updateMatrixWorld(true); gearP.push({ o, Q, a, b, w }); }
+// Zahnraeder gleicher Groesse in einem Zug: je Teilnetz eine Schar, gefuellt wird sie jedes Bild mit den sichtbaren Raedern
+const zahnS = new Map(), zM = new T.Matrix4(); function zahnSchar() { const N = new Map(); for (const k of gearP) for (const q of k.Q) { (N.get(q.N) ?? N.set(q.N, []).get(q.N)).push(q); q.fest = k.o.matrixWorld.clone().multiply(new T.Matrix4().makeTranslation(q.x, q.y, 0)); k.o.remove(q.g); }
+  for (const [n, L] of N) { const g = L[0].g, S = []; g.removeFromParent(); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.updateMatrixWorld(true); g.traverse(m => { if (!m.isMesh || !m.geometry.attributes.position) return; const o = new T.InstancedMesh(m.geometry, m.material, L.length); o.instanceMatrix.setUsage(T.DynamicDrawUsage); o.frustumCulled = false; o.castShadow = m.castShadow; o.receiveShadow = m.receiveShadow; o.userData.vor = m.matrixWorld.clone(); scene.add(o); S.push(o); }); zahnS.set(n, S); } }
 function uhrBau() {
   const H = 40, h = Math.PI / 180, rad = Math.PI / 2;
   radKette(0, H + 11.2, -521.78, 0, 1, -526, -480, .10, [[58, -1, 0], [30, 0, 100 * h], [18, 1, 60 * h], [12, 2, 140 * h], [18, 0, -75 * h], [30, 4, -125 * h], [12, 5, -60 * h]]); radKette(0, H + 11.6, -485.78, 0, 1, -487, -452, -.10, [[58, -1, 0], [30, 0, 95 * h], [18, 0, -95 * h], [30, 2, -130 * h]]);
   for (const s of [-1, 1]) { radKette(s * 11.75, H + 7, -496.4, -s * rad, 1, -526, -484, .32 * s, [[30, -1, 0], [18, 0, 12 * h], [12, 0, 168 * h]]); for (const z of [-489.6, -505.7]) radKette(s * 7.4, H - 3.4, z, 0, 1.22, -526, -484, .42 * s, [[30, -1, 0], [18, 0, s * 58 * h]]); }
   for (const [y, z] of [[H + 11.2, -521.84], [H + 11.6, -485.84]]) { const m = W.props.zmin.clone(), q = W.props.zstd.clone(); q.position.set(0, y, z + .30); m.position.set(0, y, z + .40); scene.add(q, m); zeigP.push({ m, q, z }); }
   for (const s of [-1, 1]) { const g = W.props.zier.clone(); g.position.set(s * 6.336, H + 6.15, -521.5); scene.add(g); ziP.push({ g, s }); }
+  zahnSchar();
 }
 const zeigP = [], ziP = []; function uhrTick(z) {
-  for (const k of gearP) { k.o.visible = z > k.a && z < k.b; if (!k.o.visible) continue; for (const q of k.Q) { if (q.el < 0) q.a = time * k.w; else { const p = k.Q[q.el]; q.a = q.f - q.th - Math.PI + (Math.PI - (q.th - p.f + p.a) * p.N) / q.N; } q.g.rotation.z = q.a; } }
+  for (const S of zahnS.values()) for (const o of S) o.count = 0;
+  for (const k of gearP) { if (z <= k.a || z >= k.b) continue; for (const q of k.Q) { if (q.el < 0) q.a = time * k.w; else { const p = k.Q[q.el]; q.a = q.f - q.th - Math.PI + (Math.PI - (q.th - p.f + p.a) * p.N) / q.N; } for (const o of zahnS.get(q.N)) { o.setMatrixAt(o.count++, zM.makeRotationZ(q.a).premultiply(q.fest).multiply(o.userData.vor)); o.instanceMatrix.needsUpdate = true; } } }
+  for (const S of zahnS.values()) for (const o of S) o.visible = o.count > 0;
   // Die Uhr steht kurz vor zwoelf: der Zeiger will weiter und faellt jedes Mal zurueck
   const f = time % 1, ru = f < .09 ? f / .09 : Math.exp(-(f - .09) * 5) * Math.cos((f - .09) * 26); for (const k of zeigP) { k.m.visible = k.q.visible = z < -452 && z > -526; k.m.rotation.z = 12 * Math.PI / 180 - ru * .045; k.q.rotation.z = 1.2 * Math.PI / 180 - ru * .006; }
   for (const k of ziP) { k.g.visible = z < -484 && z > -526; k.g.rotation.z = Math.sin(time * 2.6 + (k.s > 0 ? Math.PI : 0)) * .145; }
